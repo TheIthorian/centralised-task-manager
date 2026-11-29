@@ -166,16 +166,14 @@ function buildParts({
 
     const totalParts = parts.length;
 
-    return parts.map(
-        (part, i): ExportEnvelopeDto => ({
-            version: '1',
-            exportedAt,
-            exportId,
-            part: i + 1,
-            totalParts,
-            ...(i === 0 ? { profile } : {}),
-            tasks: part.tasks,
-            notifications: part.notifications,
-        }),
-    );
+    return parts.map((part, i): ExportEnvelopeDto => ({
+        version: '1',
+        exportedAt,
+        exportId,
+        part: i + 1,
+        totalParts,
+        ...(i === 0 ? { profile } : {}),
+        tasks: part.tasks,
+        notifications: part.notifications,
+    }));
 }

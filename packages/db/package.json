@@ -17,16 +17,16 @@
     },
     "peerDependencies": {
         "@nestjs/mongoose": "11.0.4",
-        "mongoose": "9.8.0"
+        "mongoose": "9.13.1"
     },
     "devDependencies": {
         "@ctm/tsconfig": "workspace:*",
         "@nestjs/mongoose": "11.0.4",
-        "@nestjs/testing": "11.2.1",
+        "@nestjs/testing": "11.2.12",
         "@swc/core": "1.16.0",
-        "mongoose": "9.8.0",
+        "mongoose": "9.13.1",
         "typescript": "6.0.3",
         "unplugin-swc": "1.5.11",
-        "vitest": "4.1.10"
+        "vitest": "4.1.12"
     }
 }
