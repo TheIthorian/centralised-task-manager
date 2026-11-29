@@ -25,7 +25,7 @@
     },
     "devDependencies": {
         "@ctm/tsconfig": "workspace:*",
-        "@types/node": "26.2.0",
+        "@types/node": "26.6.11",
         "fastify": "5.12.8",
         "pino": "10.3.1",
         "typescript": "6.0.3",
