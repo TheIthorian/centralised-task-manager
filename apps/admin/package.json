@@ -35,8 +35,8 @@
     "devDependencies": {
         "@ctm/tsconfig": "workspace:*",
         "@nestjs/testing": "11.2.12",
-        "@swc/core": "1.16.0",
-        "@types/node": "26.2.0",
+        "@swc/core": "1.16.22",
+        "@types/node": "26.6.11",
         "fastify": "5.12.8",
         "ts-node": "10.9.2",
         "typescript": "6.0.3",
