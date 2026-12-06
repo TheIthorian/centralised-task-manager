@@ -11,8 +11,8 @@
     },
     "devDependencies": {
         "fastify": "5.12.8",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.75.0",
+        "oxfmt": "0.81.0",
+        "oxlint": "1.96.0",
         "turbo": "2.10.10",
         "typescript": "6.0.3",
         "wrangler": "4.169.1"

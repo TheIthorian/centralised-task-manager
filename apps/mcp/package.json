@@ -16,7 +16,7 @@
         "@ctm/errors": "workspace:*",
         "@ctm/logger": "workspace:*",
         "@ctm/request-logger": "workspace:*",
-        "@fastify/cors": "11.3.0",
+        "@fastify/cors": "11.4.3",
         "@modelcontextprotocol/sdk": "1.32.2",
         "@nestjs/common": "11.2.12",
         "@nestjs/config": "4.0.4",
