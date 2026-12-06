@@ -16,12 +16,12 @@
         "@ctm/errors": "workspace:*"
     },
     "peerDependencies": {
-        "@nestjs/mongoose": "11.0.4",
+        "@nestjs/mongoose": "12.0.2",
         "mongoose": "9.13.1"
     },
     "devDependencies": {
         "@ctm/tsconfig": "workspace:*",
-        "@nestjs/mongoose": "11.0.4",
+        "@nestjs/mongoose": "12.0.2",
         "@nestjs/testing": "11.2.12",
         "@swc/core": "1.16.0",
         "mongoose": "9.13.1",
