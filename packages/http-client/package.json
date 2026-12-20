@@ -13,11 +13,11 @@
     },
     "dependencies": {
         "@ctm/errors": "workspace:*",
-        "axios": "1.21.1"
+        "axios": "1.22.0"
     },
     "devDependencies": {
         "@ctm/tsconfig": "workspace:*",
-        "pino": "10.3.1",
+        "pino": "10.4.0",
         "typescript": "6.0.3",
         "vitest": "4.1.12"
     }
