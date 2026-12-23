@@ -47,7 +47,7 @@
         "saved": "Changes saved",
         "deleted": "Task deleted",
         "movedToToday": "Moved to today",
-        "snoozed": "Now due {{date}}",
+        "snoozed": "Due {{date}}",
         "today": "Today",
         "tomorrow": "Tomorrow",
         "someday": "Someday",
@@ -117,28 +117,28 @@
         "empty": {
             "all": {
                 "title": "No open tasks",
-                "body": "Add a task, or connect an app you already keep tasks in."
+                "body": "Add a task, or connect an app where you already keep them."
             },
             "today": {
                 "title": "Nothing due today",
-                "body": "Tasks due today and anything late show up here."
+                "body": "Tasks due today, and anything late, appear here."
             },
             "upcoming": {
                 "title": "Nothing coming up",
-                "body": "Tasks with a date after today show up here."
+                "body": "Tasks dated after today appear here."
             },
             "done": {
                 "title": "Nothing completed yet",
-                "body": "Tasks you complete show up here."
+                "body": "Completed tasks appear here."
             }
         },
         "emptyFiltered": {
             "title": "No tasks match",
-            "body": "Change or clear the filters to see more."
+            "body": "Change or clear the filters to see tasks."
         },
         "loadFailed": {
             "title": "Could not load your tasks",
-            "body": "The server did not respond. Try again in a moment."
+            "body": "Central could not reach the server. Try again in a moment."
         },
         "writeFailed": {
             "title": "That did not save",
@@ -153,7 +153,7 @@
         "title": "Task detail",
         "close": "Close task",
         "more": "Reminders, links and more",
-        "localEdits": "Changes you make here stay in Central. They are not sent to {{source}}, and once you change this task, later updates from {{source}} will not reach it.",
+        "localEdits": "Changes you make here stay in Central and are not sent to {{source}}. Once you change this task, future updates from {{source}} will not reach it.",
         "fields": {
             "title": "Title",
             "notes": "Notes",
@@ -168,7 +168,7 @@
         },
         "reminders": {
             "title": "Reminders",
-            "empty": "No reminders.",
+            "empty": "No reminders",
             "newLabel": "New reminder",
             "add": "Add",
             "remove": "Remove",
@@ -177,7 +177,7 @@
         },
         "relations": {
             "title": "Related tasks",
-            "empty": "No related tasks.",
+            "empty": "No related tasks",
             "typeLabel": "Relation",
             "searchLabel": "Related task",
             "searchPlaceholder": "Search a task…",
@@ -195,7 +195,7 @@
         },
         "locations": {
             "title": "Locations",
-            "empty": "No locations.",
+            "empty": "No locations",
             "nameLabel": "Name",
             "urlLabel": "Google Maps URL",
             "add": "Add",
@@ -213,7 +213,7 @@
         },
         "saveFailed": {
             "title": "Not saved",
-            "body": "Your changes did not reach the server. Try again."
+            "body": "Central could not save your changes. Try again."
         },
         "loadFailed": {
             "title": "Could not open this task",
@@ -226,7 +226,7 @@
         "repeats": "repeats",
         "empty": {
             "title": "Nothing on the timeline",
-            "body": "Tasks with a date or a window show up here."
+            "body": "Tasks with a date or window appear here."
         },
         "beyond_one": "{{count}} task is due after these weeks.",
         "beyond_other": "{{count}} tasks are due after these weeks.",
@@ -276,7 +276,7 @@
             "title": "Appearance",
             "theme": "Theme",
             "density": "Density",
-            "densityHelp": "How much breathing room each row gets. Touch targets stay the same size on a phone.",
+            "densityHelp": "Choose the space around each row. Touch targets stay the same size on a phone.",
             "compact": "Compact",
             "comfortable": "Comfortable",
             "spacious": "Spacious",
@@ -303,18 +303,18 @@
         "back": "Back to settings"
     },
     "authorizedApps": {
-        "logoAlt": "Logo declared by {{name}}",
+        "logoAlt": "Logo provided by {{name}}",
         "verified": "Verified",
         "unverified": "Unverified",
         "declared": {
-            "unverifiedLabel": "The app supplied these details itself.",
+            "unverifiedLabel": "This app provided these details itself.",
             "website": "Website",
             "terms": "Terms",
             "privacy": "Privacy",
             "contact": "Contact",
             "softwareId": "Software ID"
         },
-        "unverifiedHint": "We have not confirmed who publishes this app. Revoke it if you do not recognise it.",
+        "unverifiedHint": "We have not confirmed who publishes this app. Revoke access if you do not recognise it.",
         "since": "Approved {{date}}",
         "revoke": "Revoke",
         "revokeApp": "Revoke {{name}}",
@@ -334,7 +334,7 @@
             "openWithUnread_other": "Notifications, {{count}} unread"
         },
         "title": "Notifications",
-        "description": "Choose what Central tells you about, and where.",
+        "description": "Choose what Central notifies you about, and where.",
         "loadFailed": "Could not load your preferences",
         "typeHeading": "Tell me about",
         "channels": {
@@ -347,7 +347,7 @@
         "types": {
             "reminder": {
                 "title": "Reminders",
-                "body": "The ones you set on a task."
+                "body": "Reminders you set on a task."
             },
             "upcomingDeadline": {
                 "title": "Upcoming deadlines",
@@ -355,7 +355,7 @@
             },
             "dailySummary": {
                 "title": "Daily summary",
-                "body": "What is due today."
+                "body": "Tasks due today."
             },
             "connectorReconnect": {
                 "title": "Lost connections",
@@ -367,30 +367,30 @@
         "consent": {
             "requestingAccess": "{{app}} is requesting access",
             "requestingAccessUnnamed": "An app is requesting access",
-            "title": "Allow access to Central",
+            "title": "Allow access to your Central account",
             "signedInAs": "Signed in as {{email}}",
-            "permissions": "It will be able to",
+            "permissions": "This will allow the app to",
             "required": "Always included",
             "submit": "Allow access",
             "submitting": "Allowing…",
-            "redirectNote": "You will go back to the app afterwards.",
+            "redirectNote": "You will return to the app afterwards.",
             "sessionExpired": "Session expired. Please refresh and try again.",
             "failed": "Something went wrong. Please try again.",
             "unverified": {
                 "title": "Unverified app",
-                "body": "We have not confirmed who publishes this app, which is common and not in itself a problem. Only continue if you started this.",
+                "body": "We have not confirmed who publishes this app. Only continue if you recognise it and started this request.",
                 "hostsLabel": "It will send you to"
             },
             "scopes": {
                 "openid": "Verify identity",
                 "tasks_read": "Read tasks",
-                "tasks_write": "Create & manage tasks",
+                "tasks_write": "Create and manage tasks",
                 "connectors_read": "Read connectors",
                 "connectors_write": "Manage connectors",
                 "connectors_sync": "Trigger connector sync",
                 "notifications_read": "Read notifications",
-                "notification-config_read": "Read notification prefs",
-                "notification-config_write": "Manage notification prefs",
+                "notification-config_read": "Read notification settings",
+                "notification-config_write": "Manage notification settings",
                 "profile_read": "Read profile",
                 "profile_write": "Update profile"
             },
@@ -398,7 +398,7 @@
                 "tasks": "Tasks",
                 "connectors": "Connectors",
                 "notifications": "Notifications",
-                "notification-config": "Notification Config",
+                "notification-config": "Notification settings",
                 "profile": "Profile"
             }
         }
@@ -413,7 +413,7 @@
         "next": "Next day",
         "schedule": "Schedule",
         "unscheduled": "Unscheduled",
-        "unscheduledHint": "Drag a task onto the day, or select it and pick a free slot.",
+        "unscheduledHint": "Drag a task onto the day, or select it and choose a free slot.",
         "nothingUnscheduled": "Everything has a time.",
         "summary_one": "{{count}} task scheduled, {{planned}} planned, {{free}} free",
         "summary_other": "{{count}} tasks scheduled, {{planned}} planned, {{free}} free",
@@ -440,7 +440,7 @@
         "next": "Next week",
         "summary": "{{planned}} on a day, {{flexible}} flexible",
         "windowsTitle": "Any day in this window",
-        "windowsHint": "Drag one onto a day to give it a date.",
+        "windowsHint": "Drag a task onto a day to give it a date.",
         "until": "until {{date}}",
         "today": "{{day}}, today",
         "nothingDue": "Nothing due",
@@ -466,7 +466,7 @@
             "weekly": "Every week",
             "monthly": "Every month",
             "yearly": "Every year",
-            "custom": "Custom, from the source"
+            "custom": "Custom, set in the source"
         },
         "window": "Do it by",
         "windows": {
@@ -491,7 +491,7 @@
         }
     },
     "connections": {
-        "intro": "Central checks each account once a night.",
+        "intro": "Central checks each account once a night, or when you ask it to.",
         "tasksFrom": "Tasks from",
         "messagesTo": "Messages to",
         "connect": "Connect",
@@ -503,7 +503,7 @@
         "loadFailed": "Could not load your connections",
         "none": {
             "title": "No sources available",
-            "body": "No integrations are set up on this server."
+            "body": "No task sources are available on this server."
         },
         "lastChecked": "Last checked {{when}}",
         "neverChecked": "Not checked yet",
@@ -512,7 +512,7 @@
         "testSent": "Test sent to {{source}}",
         "reconnect": {
             "title": "{{source}} needs reconnecting",
-            "body": "New changes will not arrive until you sign in again.",
+            "body": "New tasks and changes will not arrive until you sign in again.",
             "action": "Reconnect"
         },
         "sync": {
@@ -520,7 +520,7 @@
             "cancel": "Cancel",
             "fetching": "Fetching tasks…",
             "saving": "Saving tasks…",
-            "failed": "Sync failed.",
+            "failed": "Could not check for tasks.",
             "done_one": "{{count}} task synced",
             "done_other": "{{count}} tasks synced",
             "skipped_one": "{{count}} task you changed in Central was left alone",
@@ -531,13 +531,13 @@
         "disconnect": {
             "action": "Disconnect",
             "confirm": "Confirm disconnect",
-            "confirmTasks": "Tasks already in Central stay. New changes from {{source}} stop arriving.",
+            "confirmTasks": "Tasks already in Central stay. Nothing is deleted from {{source}}. New changes from {{source}} stop arriving.",
             "confirmMessages": "Central will stop sending messages to {{source}}.",
             "done": "Account disconnected"
         },
         "notion": {
-            "question": "Which database holds your tasks?",
-            "empty": "No databases found. Share one with Central in Notion first.",
+            "question": "Which database contains your tasks?",
+            "empty": "No databases found. First, share a database with Central in Notion.",
             "checkAgain": "Check again",
             "loadFailed": "Could not load your databases",
             "use": "Use this database"
@@ -545,7 +545,7 @@
     },
     "apps": {
         "title": "Assistants and apps",
-        "description": "Let Claude or another assistant read and manage your tasks. Each one asks for your approval first.",
+        "description": "Let Claude or another assistant read and manage your tasks. It can connect only after you approve access, and you can revoke access here at any time.",
         "withAccess": "Apps with access",
         "none": "No apps have access.",
         "loadFailed": "Could not load your apps",
@@ -581,7 +581,7 @@
         },
         "register": {
             "title": "Create your account",
-            "description": "Then connect the apps your tasks are in.",
+            "description": "Then connect the apps where you keep your tasks.",
             "action": "Create account",
             "pending": "Creating account…",
             "mismatch": "The passwords do not match.",
@@ -592,7 +592,7 @@
     },
     "notFound": {
         "title": "Page not found",
-        "body": "The link may be old, or the address mistyped.",
+        "body": "The link may be old, or the address may be mistyped.",
         "back": "Go back"
     },
     "crash": {
@@ -623,7 +623,7 @@
     "data": {
         "export": {
             "title": "Export your data",
-            "body": "Your tasks, notifications and profile, as JSON.",
+            "body": "Download your tasks, notifications and profile as JSON.",
             "action": "Export data",
             "pending": "Exporting…",
             "done_one": "Downloaded {{count}} file.",
@@ -631,7 +631,7 @@
         },
         "import": {
             "title": "Import tasks",
-            "body": "Bring tasks back from an export.",
+            "body": "Restore tasks from an export.",
             "files": "Export files",
             "conflict": "If a task already exists",
             "ignore": "Keep the one in Central",
