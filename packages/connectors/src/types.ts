@@ -49,6 +49,7 @@ export type RemoteTask = {
     title: string;
     description: string | null;
     status: 'open' | 'done';
+    /** 1 (highest) to 4 (lowest). Adapters convert from the provider's own scale. */
     priority: number | null;
     due: DueDate | null;
     deadline: Date | null;
@@ -81,6 +82,7 @@ export type CreateTaskDto = {
     due?: { date: Date; timezone?: string; recurrence?: string };
     deadlineDate?: Date;
     duration?: Duration;
+    /** 1 (highest) to 4 (lowest). Adapters convert to the provider's own scale. */
     priority?: number;
 };
 
@@ -91,6 +93,7 @@ export type UpdateTaskDto = {
     due?: { date: Date; timezone?: string; recurrence?: string };
     deadlineDate?: Date;
     duration?: Duration;
+    /** 1 (highest) to 4 (lowest). Adapters convert to the provider's own scale. */
     priority?: number;
 };
 

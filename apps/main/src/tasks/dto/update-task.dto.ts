@@ -21,7 +21,7 @@ export const durationSchema = requestObject({
     unit: z.enum(['minute', 'day']),
 });
 
-/** Task priority, 1 (highest) to 4 (lowest), matching Todoist's scale. */
+/** Task priority, 1 (highest) to 4 (lowest). */
 export const prioritySchema = z.literal([1, 2, 3, 4]);
 
 export const tagsSchema = z.array(z.string().min(1).max(50)).max(MAX_TAGS);

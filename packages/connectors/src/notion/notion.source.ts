@@ -20,10 +20,11 @@ export type NotionTaskSourceConfig = {
 
 export const NOTION_VERSION = '2022-06-28';
 
+/** Notion option names on Central's scale. Priority 4 has no option: it is written as no selection. */
 const PRIORITY_MAP: Record<string, number> = {
-    high: 3,
+    high: 1,
     medium: 2,
-    low: 1,
+    low: 3,
 };
 
 /** Manage tasks that live in Notion */

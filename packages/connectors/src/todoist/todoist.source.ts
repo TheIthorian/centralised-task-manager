@@ -5,6 +5,9 @@ import type { CreateTaskDto, ExternalTaskSource, OAuthTokens, RemoteTask, Update
 import type { TodoistTask, TodoistTasksResponse } from './todoist.types.js';
 import { todoistStringToRrule, rruleToTodoistString } from './todoist-recurrence.js';
 
+/** Central's lowest priority, which is what Todoist calls normal and gives every task by default. */
+const LOWEST_PRIORITY = 4;
+
 /** Configuration required to instantiate a {@link TodoistTaskSource}. */
 export type TodoistTaskSourceConfig = {
     logger?: Logger;
@@ -34,7 +37,7 @@ export class TodoistTaskSource implements ExternalTaskSource {
         const body: Record<string, unknown> = {
             content: task.title,
             description: task.description ?? '',
-            priority: task.priority ?? 1,
+            priority: flipPriority(task.priority ?? LOWEST_PRIORITY),
         };
 
         if (task.due) {
@@ -66,7 +69,7 @@ export class TodoistTaskSource implements ExternalTaskSource {
         const body: Record<string, unknown> = {
             content: patch.title,
             description: patch.description,
-            priority: patch.priority,
+            priority: patch.priority === undefined ? undefined : flipPriority(patch.priority),
         };
 
         if (patch.due !== undefined) {
@@ -122,7 +125,7 @@ export class TodoistTaskSource implements ExternalTaskSource {
             title: task.content,
             description: task.description !== '' ? task.description : null,
             status: task.checked ? 'done' : 'open',
-            priority: task.priority,
+            priority: flipPriority(task.priority),
             due,
             deadline: task.deadline ? new Date(task.deadline.date) : null,
             duration: task.duration ?? null,
@@ -130,4 +133,9 @@ export class TodoistTaskSource implements ExternalTaskSource {
             tags: task.labels,
         };
     }
+}
+
+/** Todoist's API counts up to 4 (urgent) while Central counts down to 1 (highest), so one formula converts both ways. */
+function flipPriority(priority: number): number {
+    return 5 - priority;
 }
