@@ -10,22 +10,22 @@ export function CentralMark({ size = 14, label }: CentralMarkProps): React.JSX.E
         <svg
             width={size}
             height={size}
-            viewBox="0 0 16 16"
+            viewBox="0 0 32 32"
             role={label ? 'img' : undefined}
             aria-label={label}
             aria-hidden={label ? undefined : true}
             focusable="false"
             className="shrink-0"
         >
-            <rect width="16" height="16" rx="4" className="fill-primary" />
+            <rect width="32" height="32" rx="7.5" className="fill-primary" />
             <path
-                d="M4.5 8.2l2.4 2.4 4.6-5"
+                d="M22.4 10.25a8.6 8.6 0 1 0 0 11.5"
                 fill="none"
                 stroke="#fff"
-                strokeWidth="1.8"
+                strokeWidth="4"
                 strokeLinecap="round"
-                strokeLinejoin="round"
             />
+            <circle cx="16" cy="16" r="2.9" fill="#fff" />
         </svg>
     );
 }
