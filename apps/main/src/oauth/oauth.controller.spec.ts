@@ -339,6 +339,87 @@ describe('OAuth endpoints', () => {
         expect(token.scope).not.toContain('tasks:write');
     });
 
+    describe('POST /oauth/authorize/deny', () => {
+        const registeredRedirectUri = 'http://localhost:4000/cb';
+
+        function denyUrl({
+            clientId = TEST_CLIENT_ID,
+            redirectUri = registeredRedirectUri,
+            state,
+        }: { clientId?: string; redirectUri?: string; state?: string } = {}): string {
+            const params = new URLSearchParams({
+                response_type: 'code',
+                client_id: clientId,
+                redirect_uri: redirectUri,
+                code_challenge: makeCodeChallenge(makeCodeVerifier()),
+                ...(state === undefined ? {} : { state }),
+            });
+
+            return `/oauth/authorize/deny?${params.toString()}`;
+        }
+
+        it('returns access_denied with the original state and issues no code', async () => {
+            const state = 'a b&c=d/é';
+
+            const res = await app.inject({
+                method: 'POST',
+                url: denyUrl({ state }),
+                headers: { authorization: `Bearer ${jwt}`, accept: 'application/json' },
+            });
+
+            expect(res.statusCode).toBe(200);
+            const location = new URL((JSON.parse(res.body) as { location: string }).location);
+            expect(location.origin + location.pathname).toBe(registeredRedirectUri);
+            expect(location.searchParams.get('error')).toBe('access_denied');
+            expect(location.searchParams.get('state')).toBe(state);
+            expect(location.searchParams.get('iss')).toBe(process.env['REDIRECT_BASE_URL']);
+            expect(location.searchParams.has('code')).toBe(false);
+        });
+
+        it('omits state when the request carried none', async () => {
+            const res = await app.inject({
+                method: 'POST',
+                url: denyUrl(),
+                headers: { authorization: `Bearer ${jwt}`, accept: 'application/json' },
+            });
+
+            const location = new URL((JSON.parse(res.body) as { location: string }).location);
+            expect(location.searchParams.has('state')).toBe(false);
+        });
+
+        it('redirects when the client does not ask for JSON', async () => {
+            const res = await app.inject({
+                method: 'POST',
+                url: denyUrl(),
+                headers: { authorization: `Bearer ${jwt}` },
+            });
+
+            expect(res.statusCode).toBe(302);
+            expect(res.headers['location']).toContain('error=access_denied');
+        });
+
+        it.each([
+            ['a redirect_uri the client never registered', { redirectUri: 'https://evil.example.com/steal' }],
+            ['an unknown client', { clientId: 'client_nonexistent' }],
+        ])('returns no location for %s', async (_label, overrides) => {
+            const res = await app.inject({
+                method: 'POST',
+                url: denyUrl(overrides),
+                headers: { authorization: `Bearer ${jwt}`, accept: 'application/json' },
+            });
+
+            expect(res.statusCode).toBe(400);
+            expect(res.headers['location']).toBeUndefined();
+            expect(JSON.parse(res.body)).not.toHaveProperty('location');
+        });
+
+        it('returns 401 without a token', async () => {
+            const res = await app.inject({ method: 'POST', url: denyUrl() });
+
+            expect(res.statusCode).toBe(401);
+        });
+    });
+
     describe('client registration + loopback redirect', () => {
         it('registers a client and allows loopback redirect_uri with any port', async () => {
             const regRes = await app.inject({

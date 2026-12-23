@@ -73,3 +73,8 @@ sequenceDiagram
     MCP->>CTM: POST /oauth/token (grant_type=refresh_token)
     CTM-->>MCP: New token set (refresh token rotated)
 ```
+
+`POST /oauth/authorize/deny` takes the same query and answers with `error=access_denied` and the
+original `state` instead of a code. It applies the same client and `redirect_uri` checks: a request
+that fails them gets a 400 and no redirect. Refusal is a separate route rather than a field on the
+approval body, so a server that does not know about it answers 404 and never issues a code.

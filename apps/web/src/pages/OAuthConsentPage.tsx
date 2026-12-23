@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams, Navigate } from 'react-router';
 import type { OAuthClientInfoDto } from '@ctm/api-client';
-import { Button, UnverifiedAppNotice } from '@ctm/ui';
+import { Banner, Button, UnverifiedAppNotice } from '@ctm/ui';
 import { useAuth } from '../auth/AuthContext.js';
 import { FormError } from '../components/FormError.js';
 import { CentredPage } from '../components/layout/CentredPage.js';
@@ -27,6 +27,11 @@ type ScopeGroup = {
     entries: ScopeEntry[];
 };
 
+enum ConsentDecision {
+    Allow = 'allow',
+    Deny = 'deny',
+}
+
 /** OAuth consent page — shown when a client requests access to an account. */
 export function OAuthConsentPage(): React.JSX.Element {
     const { t } = useTranslation();
@@ -41,15 +46,18 @@ export function OAuthConsentPage(): React.JSX.Element {
 
     const [selected, setSelected] = useState<Set<string>>(() => new Set(requestedScopes));
     const [error, setError] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [submitting, setSubmitting] = useState<ConsentDecision | null>(null);
 
-    // A failed lookup is not evidence that the client is trustworthy, but blocking consent on a
-    // metadata call would break the flow for a network blip, so the screen renders without the
-    // notice rather than retrying or erroring.
-    const { data: clientInfo } = useQuery<OAuthClientInfoDto>({
+    // Approval waits for this: without it the user cannot be told who is asking, or that the app
+    // is unverified.
+    const {
+        data: clientInfo,
+        isFetching: isCheckingClient,
+        refetch: retryClientLookup,
+    } = useQuery<OAuthClientInfoDto>({
         queryKey: ['oauth-client-info', clientId],
         queryFn: () => api.getOAuthClientInfo({ clientId: clientId ?? '' }),
-        enabled: Boolean(clientId),
+        enabled: Boolean(clientId && user),
         retry: false,
     });
 
@@ -66,7 +74,7 @@ export function OAuthConsentPage(): React.JSX.Element {
         return <Navigate to={`/login?return=${encodeURIComponent(returnTo)}`} replace />;
     }
 
-    const appName = clientInfo?.clientName || clientId;
+    const appName = clientInfo && (clientInfo.clientName || clientInfo.clientId);
 
     const toggleScope = (scope: string): void => {
         setSelected((prev) => {
@@ -80,10 +88,11 @@ export function OAuthConsentPage(): React.JSX.Element {
         });
     };
 
-    const handleSubmit = async (e: React.FormEvent): Promise<void> => {
-        e.preventDefault();
+    const submitDecision = async (decision: ConsentDecision): Promise<void> => {
+        if (submitting || !clientId || (decision === ConsentDecision.Allow && !clientInfo)) return;
+
         setError('');
-        setLoading(true);
+        setSubmitting(decision);
 
         const postParams = new URLSearchParams({
             response_type: params.get('response_type') ?? 'code',
@@ -91,33 +100,33 @@ export function OAuthConsentPage(): React.JSX.Element {
             code_challenge: params.get('code_challenge') ?? '',
             scope: rawScope,
             state: params.get('state') ?? '',
+            client_id: clientId,
         });
-
-        if (clientId) {
-            postParams.set('client_id', clientId);
-        }
 
         const selectedWithOpenid = new Set(selected);
         selectedWithOpenid.add('openid');
 
         const accessToken = api.getAccessToken();
 
-        const apiBase = config.apiUrl;
+        const isAllowed = decision === ConsentDecision.Allow;
+        const endpoint = `${config.apiUrl}/oauth/authorize${isAllowed ? '' : '/deny'}`;
 
         try {
-            const res = await fetch(`${apiBase}/oauth/authorize?${postParams.toString()}`, {
+            const res = await fetch(`${endpoint}?${postParams.toString()}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     Accept: 'application/json',
                     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                 },
-                body: JSON.stringify({ selected_scopes: [...selectedWithOpenid].join(' ') }),
+                body: JSON.stringify(isAllowed ? { selected_scopes: [...selectedWithOpenid].join(' ') } : {}),
             });
 
             if (res.ok) {
                 const data = (await res.json()) as { location: string };
 
+                // Only ever the server's answer, never the redirect_uri in this page's own URL: the
+                // server has checked it against the client's registration.
                 window.location.assign(data.location);
 
                 return;
@@ -129,8 +138,13 @@ export function OAuthConsentPage(): React.JSX.Element {
         } catch {
             setError(t('oauth.consent.failed'));
         } finally {
-            setLoading(false);
+            setSubmitting(null);
         }
+    };
+
+    const handleSubmit = (e: React.FormEvent): void => {
+        e.preventDefault();
+        void submitDecision(ConsentDecision.Allow);
     };
 
     return (
@@ -143,6 +157,33 @@ export function OAuthConsentPage(): React.JSX.Element {
             title={t('oauth.consent.title')}
             description={t('oauth.consent.signedInAs', { email: user.email })}
         >
+            {!clientId && (
+                <Banner
+                    tone="warn"
+                    title={t('oauth.consent.missingApp.title')}
+                    body={t('oauth.consent.missingApp.body')}
+                />
+            )}
+
+            {clientId && !clientInfo && isCheckingClient && (
+                <p role="status" className="text-sm text-muted">
+                    {t('oauth.consent.checkingApp')}
+                </p>
+            )}
+
+            {clientId && !clientInfo && !isCheckingClient && (
+                <Banner
+                    tone="warn"
+                    title={t('oauth.consent.appLookupFailed.title')}
+                    body={t('oauth.consent.appLookupFailed.body')}
+                    action={
+                        <Button variant="secondary" className="self-start" onClick={() => void retryClientLookup()}>
+                            {t('common.retry')}
+                        </Button>
+                    }
+                />
+            )}
+
             {clientInfo && !clientInfo.isVerified && (
                 <UnverifiedAppNotice
                     title={t('oauth.consent.unverified.title')}
@@ -180,9 +221,21 @@ export function OAuthConsentPage(): React.JSX.Element {
                     ))}
                 </div>
                 <FormError message={error || null} />
-                <Button type="submit" disabled={loading}>
-                    {loading ? t('oauth.consent.submitting') : t('oauth.consent.submit')}
-                </Button>
+                <div className="flex flex-col gap-2">
+                    <Button type="submit" disabled={!clientInfo || submitting !== null}>
+                        {submitting === ConsentDecision.Allow
+                            ? t('oauth.consent.submitting')
+                            : t('oauth.consent.submit')}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={!clientId || submitting !== null}
+                        onClick={() => void submitDecision(ConsentDecision.Deny)}
+                    >
+                        {submitting === ConsentDecision.Deny ? t('oauth.consent.denying') : t('oauth.consent.deny')}
+                    </Button>
+                </div>
                 <p className="text-[13px] text-muted">{t('oauth.consent.redirectNote')}</p>
             </form>
         </CentredPage>
