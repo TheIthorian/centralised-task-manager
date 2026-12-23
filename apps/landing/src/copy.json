@@ -1,7 +1,7 @@
 {
     "meta": {
-        "title": "Central: plan your day from the tasks you already have",
-        "description": "Central brings together your tasks from Google Tasks, Notion and Todoist, so you can decide when each one gets done."
+        "title": "Central: make time for every task",
+        "description": "Central brings tasks from Google Tasks, Notion and Todoist into one place, so you can decide when to do them."
     },
     "nav": {
         "label": "Main",
@@ -14,8 +14,8 @@
         "createAccount": "Create an account"
     },
     "hero": {
-        "title": "Plan your day from the tasks you already have",
-        "body": "Central brings together your tasks from Google Tasks, Notion and Todoist, so you can see all of them and decide when each one gets done."
+        "title": "Make time for every task",
+        "body": "Central brings tasks from Google Tasks, Notion and Todoist into one place, so you can see what needs doing and decide when to do it."
     },
     "planner": {
         "label": "Try planning a day",
@@ -23,11 +23,11 @@
         "summary": "{scheduled} scheduled, {busy}. {free} free until 16:00.",
         "unscheduled": "Unscheduled",
         "schedule": "Schedule",
-        "pickTask": "Select a task, then choose a free slot.",
-        "pickSlot": "Now choose a free slot.",
+        "pickTask": "Choose a task, then find it a free slot.",
+        "pickSlot": "Choose a free slot.",
         "noSlot": "No slot is long enough. Try a shorter task.",
-        "allPlaced": "Everything has a time.",
-        "reset": "Start again",
+        "allPlaced": "Every task has a time.",
+        "reset": "Reset",
         "slot": "Schedule at {time}",
         "range": "{start} to {end}",
         "tasks": {
@@ -48,9 +48,9 @@
         }
     },
     "apps": {
-        "title": "Keep the apps you use. See every task in one list.",
-        "body": "Connect several accounts from each one. This is what Central reads. Whatever an app cannot hold, you add in Central.",
-        "tableLabel": "What comes in from each app",
+        "title": "Keep your apps. Bring their tasks together.",
+        "body": "Connect more than one account from each app. Central reads the details shown here. Add anything else directly in Central.",
+        "tableLabel": "What Central reads from each app",
         "inCentral": "In Central",
         "setInCentral": "Set it in Central",
         "rows": {
@@ -65,9 +65,9 @@
         }
     },
     "windows": {
-        "title": "Some tasks need a week, not a date",
-        "body": "Give a task a window, such as any day this week or this month. It stays in view the whole time, and it is never marked late for missing a day you only guessed at.",
-        "nudge": "Ask for a daily or weekly reminder if you want a push.",
+        "title": "Some tasks need a week, not a day",
+        "body": "Give a task a window, such as any day this week or this month. It stays in view for the whole window and is never marked late because you missed a day you only guessed at.",
+        "nudge": "Set a daily or weekly reminder when you want one.",
         "demo": {
             "task": "Back up laptop",
             "today": "Today, Thu 14 May",
@@ -77,13 +77,13 @@
             "someday": "Someday",
             "weekResult": "Any day until Sunday 17 May. 3 days left.",
             "monthResult": "Any day until Sunday 31 May. 17 days left.",
-            "somedayResult": "No deadline. It waits under Someday until you want it."
+            "somedayResult": "No deadline. It stays under Someday until you are ready."
         }
     },
     "assistants": {
-        "title": "Ask Claude, or use the terminal",
-        "body": "Central works with Claude, ChatGPT, Cursor and VS Code. They can list your tasks, add new ones and set windows, once you approve access.",
-        "cli": "There is a command line tool too. You can revoke access for any app in Settings.",
+        "title": "Ask an assistant, or use the terminal",
+        "body": "Connect Claude, ChatGPT, Cursor or VS Code to list tasks, add new ones and set windows. They can connect only after you approve access.",
+        "cli": "There is a command line tool too. Revoke assistant access at any time in Settings.",
         "terminalLabel": "Example terminal session",
         "listComment": "What is due today?",
         "addComment": "Add a task with a date",
@@ -94,23 +94,23 @@
         "questions": [
             {
                 "question": "What can Central see in my Google account?",
-                "answer": "Your Google Tasks and your email address. It does not ask for Gmail or Google Calendar."
+                "answer": "Your Google Tasks and email address. Central does not ask for Gmail or Google Calendar."
             },
             {
                 "question": "What about Notion?",
-                "answer": "You choose what to share when you connect, then pick one database that holds your tasks."
+                "answer": "You choose what to share when you connect, then choose one database for your tasks."
             },
             {
                 "question": "What happens if I disconnect an app?",
-                "answer": "Tasks already in Central stay there and stop updating. Nothing is deleted in the other app."
+                "answer": "Tasks already in Central stay there, but no longer update from the app. Nothing is deleted from the other app."
             },
             {
                 "question": "Can I take my data with me?",
-                "answer": "Yes. Export your tasks, notifications and profile as JSON whenever you like."
+                "answer": "Yes. Export your tasks, notifications and profile as JSON whenever you need to."
             }
         ]
     },
     "closing": {
-        "title": "Connect an app and plan tomorrow"
+        "title": "Bring your tasks together, then plan tomorrow"
     }
 }
