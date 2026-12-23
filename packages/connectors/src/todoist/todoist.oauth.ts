@@ -1,13 +1,7 @@
 import { type Logger, HttpClient } from '@ctm/http-client';
 
 import { ConnectorName, ConnectorType } from '../types.js';
-import type {
-    AccountIdentity,
-    ConnectionDetailsSchema,
-    HealthCheckResult,
-    OAuthConnector,
-    OAuthTokens,
-} from '../types.js';
+import type { AccountIdentity, ConnectionDetailsSchema, HealthCheckResult, OAuthConnector, OAuthTokens } from '../types.js';
 import type { TodoistSyncUserResponse, TodoistTokenResponse } from './todoist.types.js';
 
 /** Configuration required to instantiate a {@link TodoistOAuthConnector}. */
