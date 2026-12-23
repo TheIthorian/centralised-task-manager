@@ -49,7 +49,7 @@ export function buildDayPlan({ tasks, day, now }: { tasks: TaskDto[]; day: Date;
     const placed = tasks.filter((task) => isPlacedOn({ task, day, now }));
     const isToday = startOfDay(now).getTime() === day.getTime();
     const nowMinute = isToday ? now.getHours() * 60 + now.getMinutes() : 0;
-    const blocks = layOut(placed.map((task) => ({ task, start: startMinute(task), minutes: minutesOf(task) })));
+    const blocks = layOut(placed.map((task) => ({ task, start: startMinute(task), minutes: minutesWithinDay(task) })));
 
     const starts = blocks.map((block) => block.start);
     const ends = blocks.map((block) => block.start + block.minutes);
@@ -86,6 +86,11 @@ function startMinute(task: TaskDto): number {
     const start = new Date(task.due?.date ?? 0);
 
     return start.getHours() * 60 + start.getMinutes();
+}
+
+/** A task that runs past midnight is drawn to the end of the day it starts on. */
+function minutesWithinDay(task: TaskDto): number {
+    return Math.min(minutesOf(task), 24 * 60 - startMinute(task));
 }
 
 /** Gives each run of overlapping tasks enough columns that none hides another. */

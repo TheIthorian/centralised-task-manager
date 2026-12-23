@@ -5,6 +5,7 @@ export type { BrandKey } from './brand-icons.js';
 export { BrandIcon } from './BrandIcon.js';
 export { Button } from './Button.js';
 export type { ButtonSize, ButtonVariant } from './button-styles.js';
+export { CentralMark } from './CentralMark.js';
 export { Checkbox } from './Checkbox.js';
 export { Chip } from './Chip.js';
 export { CommandPalette } from './CommandPalette.js';

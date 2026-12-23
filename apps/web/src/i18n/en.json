@@ -1,4 +1,7 @@
 {
+    "app": {
+        "name": "Central"
+    },
     "common": {
         "cancel": "Cancel",
         "save": "Save",
@@ -6,135 +9,160 @@
         "syncNow": "Sync now",
         "reconnect": "Reconnect",
         "skipToContent": "Skip to content",
-        "loading": "Loading…"
+        "loading": "Loading…",
+        "dismiss": "Dismiss",
+        "close": "Close",
+        "retry": "Try again"
     },
     "nav": {
         "label": "Main",
-        "tasks": "Tasks",
-        "calendar": "Calendar",
+        "day": "Day",
+        "week": "Week",
         "timeline": "Timeline",
+        "tasks": "All tasks",
+        "sources": "Sources",
+        "addSource": "Add a source",
+        "needsSetup": "Finish setting up",
+        "needsReconnect": "Needs reconnecting",
         "settings": "Settings",
+        "backToTasks": "Back to tasks",
         "notifications": "Notifications",
-        "darkMode": "Dark",
-        "lightMode": "Light",
-        "logout": "Logout"
+        "search": "Search"
     },
     "tasks": {
-        "title": "Tasks",
         "openCount_one": "{{count}} open",
         "openCount_other": "{{count}} open",
-        "syncedAgo": "synced {{ago}}",
-        "newTask": "New task",
-        "searchOrRun": "Search or run",
         "shownCount": "{{count}} shown",
-        "groups": {
-            "overdue": "Overdue",
-            "today": "Today",
-            "thisWeek": "This week",
-            "upcoming": "Upcoming",
-            "noDate": "No date",
-            "done": "Done"
+        "newTask": "New task",
+        "titleLabel": "Task",
+        "titlePlaceholder": "What needs doing?",
+        "add": "Add task",
+        "adding": "Adding…",
+        "completeLabel": "Complete {{title}}",
+        "reopenLabel": "Reopen {{title}}",
+        "completed": "Task completed",
+        "reopened": "Task reopened",
+        "saved": "Changes saved",
+        "deleted": "Task deleted",
+        "movedToToday": "Moved to today",
+        "snoozed": "Now due {{date}}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "someday": "Someday",
+        "byWindow": "By {{date}}, {{left}}",
+        "lateSince": "{{day}}, {{late}}",
+        "dayAtTime": "{{day}}, {{time}}",
+        "lastDay": "last day",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "daysLate_one": "{{count}} day late",
+        "daysLate_other": "{{count}} days late",
+        "highPriority": "High priority",
+        "priorities": {
+            "1": "High",
+            "2": "Medium",
+            "3": "Low",
+            "4": "None"
         },
-        "empty": {
-            "overdue": "Nothing overdue. Everything with a due date is still ahead of you.",
-            "today": "Nothing due today.",
-            "thisWeek": "Nothing due this week.",
-            "upcoming": "Nothing scheduled beyond this week.",
-            "noDate": "Every task has a date.",
-            "done": "Nothing completed yet."
+        "lengths": {
+            "15": "15 minutes",
+            "30": "30 minutes",
+            "45": "45 minutes",
+            "60": "1 hour",
+            "90": "1 hour 30 minutes",
+            "120": "2 hours"
+        },
+        "columns": {
+            "done": "Done",
+            "title": "Task",
+            "due": "Due",
+            "length": "Length",
+            "priority": "Priority",
+            "source": "Source"
         },
         "filters": {
-            "none": "No conditions, showing everything.",
-            "remove": "Remove {{kind}} {{value}}",
+            "menuLabel": "Filter",
+            "sliceLabel": "Which tasks",
+            "clear": "Clear filters",
+            "text": "Filter by text",
+            "groups": {
+                "due": "Due",
+                "field": "Details",
+                "source": "Source"
+            },
             "due": {
-                "overdue": "Overdue",
+                "overdue": "Late",
                 "today": "Due today",
-                "week": "This week",
+                "week": "Due in 7 days",
                 "none": "No date"
             },
             "field": {
                 "noDate": "No due date",
-                "noDuration": "No duration",
+                "noDuration": "No length",
                 "hasReminder": "Has a reminder"
             },
             "sources": {
-                "local": "In app",
+                "local": "Central",
                 "todoist": "Todoist",
-                "google": "Google Tasks"
-            },
-            "menuLabel": "Filter",
-            "sliceLabel": "Which tasks",
-            "clear": "Clear filters",
-            "groups": {
-                "due": "Due",
-                "field": "Missing",
-                "source": "Source"
+                "google_tasks": "Google Tasks",
+                "notion": "Notion"
             },
             "all": "All",
             "today": "Today",
             "upcoming": "Upcoming",
             "done": "Done"
         },
-        "priority": "Priority {{level}}",
-        "localOnly": "In app",
-        "daysLate_one": "{{count}} day late",
-        "daysLate_other": "{{count}} days late",
-        "emptyAll": {
-            "title": "No tasks here",
-            "body": "Add one above, or change the filter."
+        "empty": {
+            "all": {
+                "title": "No open tasks",
+                "body": "Add a task, or connect an app you already keep tasks in."
+            },
+            "today": {
+                "title": "Nothing due today",
+                "body": "Tasks due today and anything late show up here."
+            },
+            "upcoming": {
+                "title": "Nothing coming up",
+                "body": "Tasks with a date after today show up here."
+            },
+            "done": {
+                "title": "Nothing completed yet",
+                "body": "Tasks you complete show up here."
+            }
+        },
+        "emptyFiltered": {
+            "title": "No tasks match",
+            "body": "Change or clear the filters to see more."
         },
         "loadFailed": {
             "title": "Could not load your tasks",
-            "body": "The API did not respond. Check that it is running, then try again."
+            "body": "The server did not respond. Try again in a moment."
+        },
+        "writeFailed": {
+            "title": "That did not save",
+            "body": "The change did not reach the server. Try again."
         },
         "swipe": {
             "snooze": "Tomorrow",
             "delete": "Delete"
-        },
-        "snoozed": {
-            "title": "Snoozed",
-            "body": "Now due {{date}}."
-        },
-        "titleLabel": "Task title",
-        "descriptionLabel": "Description (optional)",
-        "dueDateLabel": "Due date (optional)",
-        "add": "Add",
-        "adding": "Adding…",
-        "titlePlaceholder": "What needs doing?",
-        "notesPlaceholder": "More detail…",
-        "priorityLabel": "Priority"
+        }
     },
     "taskDetail": {
         "title": "Task detail",
-        "close": "Close",
-        "dragHandle": "Close task detail",
-        "sections": {
-            "details": "Details",
-            "schedule": "Schedule"
-        },
+        "close": "Close task",
+        "more": "Reminders, links and more",
+        "localEdits": "Changes you make here stay in Central. They are not sent to {{source}}, and once you change this task, later updates from {{source}} will not reach it.",
         "fields": {
             "title": "Title",
-            "description": "Description",
+            "notes": "Notes",
             "priority": "Priority",
-            "priorityOption": "P{{level}}",
-            "dueDate": "Due date",
-            "deadline": "Deadline",
-            "recurrence": "Recurrence",
-            "duration": "Duration",
-            "durationPlaceholder": "Amount",
-            "durationUnit": "Duration unit"
+            "length": "Length",
+            "lengthUnit": "Length unit",
+            "deadline": "Hard deadline"
         },
-        "recurrences": {
-            "none": "None",
-            "daily": "Daily",
-            "weekday": "Every weekday",
-            "weekly": "Weekly",
-            "monthly": "Monthly",
-            "yearly": "Yearly"
-        },
-        "durationUnits": {
-            "minute": "Minutes",
-            "day": "Days"
+        "lengthUnits": {
+            "minute": "min",
+            "day": "days"
         },
         "reminders": {
             "title": "Reminders",
@@ -146,7 +174,7 @@
             "sent": "{{when}} (sent)"
         },
         "relations": {
-            "title": "Relations",
+            "title": "Related tasks",
             "empty": "No related tasks.",
             "typeLabel": "Relation",
             "searchLabel": "Related task",
@@ -163,23 +191,6 @@
                 "related": "Related"
             }
         },
-        "fuzzy": {
-            "title": "Fuzzy deadline",
-            "typeLabel": "Horizon",
-            "cadenceLabel": "Reminder",
-            "current": "Currently {{horizon}}",
-            "currentWithReminder": "Currently {{horizon}}, reminding {{cadence}}",
-            "types": {
-                "this_week": "This week",
-                "this_month": "This month",
-                "someday": "Someday"
-            },
-            "cadences": {
-                "none": "No reminder",
-                "daily": "Daily",
-                "weekly": "Weekly"
-            }
-        },
         "locations": {
             "title": "Locations",
             "empty": "No locations.",
@@ -190,54 +201,51 @@
             "removeLabel": "Remove the location {{name}}"
         },
         "actions": {
+            "complete": "Complete",
+            "reopen": "Reopen",
+            "moveToToday": "Move to today",
             "saving": "Saving…",
             "delete": "Delete",
-            "deleting": "Deleting…",
             "confirmDelete": "Confirm delete",
-            "confirmHint": "Press delete again to remove this task permanently."
-        },
-        "saved": {
-            "title": "Saved",
-            "body": "Your changes are on the server."
+            "confirmHint": "This cannot be undone."
         },
         "saveFailed": {
             "title": "Not saved",
             "body": "Your changes did not reach the server. Try again."
         },
-        "deleteFailed": {
-            "body": "The task was not deleted. Try again."
+        "loadFailed": {
+            "title": "Could not open this task",
+            "body": "It may have been deleted."
         }
     },
     "timeline": {
-        "title": "Timeline"
-    },
-    "calendar": {
-        "title": "Calendar",
-        "today": "Today",
-        "previous": "Previous",
-        "next": "Next",
-        "rangeLabel": "Range",
-        "ranges": {
-            "month": "Month",
-            "week": "Week",
-            "threeDay": "3 days",
-            "day": "Day"
+        "summary": "Next {{count}} weeks",
+        "task": "Task",
+        "repeats": "repeats",
+        "empty": {
+            "title": "Nothing on the timeline",
+            "body": "Tasks with a date or a window show up here."
         },
-        "more": "+{{count}} more",
-        "dayLabel_one": "{{date}}, {{count}} task",
-        "dayLabel_other": "{{date}}, {{count}} tasks",
-        "emptyDay": "Nothing due"
+        "beyond_one": "{{count}} task is due after these weeks.",
+        "beyond_other": "{{count}} tasks are due after these weeks.",
+        "undated_one": "{{count}} task has no date or is set to someday, so it is not shown.",
+        "undated_other": "{{count}} tasks have no date or are set to someday, so they are not shown.",
+        "legend": {
+            "window": "Any day in this window",
+            "date": "Due date",
+            "repeat": "Repeats"
+        }
     },
     "palette": {
-        "label": "Command palette",
-        "placeholder": "Jump to a view or run a command",
+        "label": "Search and commands",
+        "placeholder": "Search tasks or run a command",
         "noMatch": "Nothing matches.",
-        "open": "Open the command palette",
+        "open": "Search and commands",
         "groups": {
             "jump": "Jump to",
             "views": "Views",
             "task": "Tasks",
-            "acct": "Accounts",
+            "acct": "Settings",
             "do": "Actions",
             "ask": "Ask"
         },
@@ -245,16 +253,13 @@
             "move": "move",
             "run": "run",
             "close": "close",
-            "prefixes": "> actions · # views · @ accounts"
+            "prefixes": "> actions, # views, @ settings"
         },
         "commands": {
-            "tasks": "Tasks",
-            "calendar": "Calendar",
-            "timeline": "Timeline",
-            "connectors": "Connected apps",
-            "profile": "Profile",
-            "notificationPrefs": "Notification preferences",
-            "authorizedApps": "Authorised apps",
+            "connectors": "Connections",
+            "profile": "Account and data",
+            "notificationPrefs": "Notification settings",
+            "authorizedApps": "Assistants and apps",
             "lightMode": "Switch to light mode",
             "darkMode": "Switch to dark mode",
             "densityCompact": "Density: compact",
@@ -284,6 +289,13 @@
                 "third": "Call the dentist back",
                 "thirdMeta": "18:30"
             }
+        },
+        "nav": {
+            "connections": "Connections",
+            "notifications": "Notifications",
+            "apps": "Assistants and apps",
+            "appearance": "Appearance",
+            "account": "Account and data"
         }
     },
     "authorizedApps": {
@@ -309,7 +321,9 @@
             "unreadCount_other": "{{count}} unread",
             "markAllRead": "Mark all read",
             "close": "Close notifications",
-            "empty": "No notifications"
+            "empty": "No notifications",
+            "openWithUnread_one": "Notifications, {{count}} unread",
+            "openWithUnread_other": "Notifications, {{count}} unread"
         },
         "saveFailed": {
             "title": "Not saved",
@@ -354,6 +368,83 @@
                 "notification-config": "Notification Config",
                 "profile": "Profile"
             }
+        }
+    },
+    "units": {
+        "days": "{{count}}d",
+        "hours": "{{count}}h",
+        "minutes": "{{count}}m"
+    },
+    "day": {
+        "previous": "Previous day",
+        "next": "Next day",
+        "schedule": "Schedule",
+        "unscheduled": "Unscheduled",
+        "unscheduledHint": "Drag a task onto the day, or select it and pick a free slot.",
+        "nothingUnscheduled": "Everything has a time.",
+        "summary_one": "{{count}} task scheduled, {{planned}} planned, {{free}} free",
+        "summary_other": "{{count}} tasks scheduled, {{planned}} planned, {{free}} free",
+        "groups": {
+            "late": "Late",
+            "today": "Due this day",
+            "closesThisWeek": "Any day this week",
+            "closesLater": "Any day this month",
+            "later": "On other days",
+            "none": "No date",
+            "someday": "Someday"
+        },
+        "span": "{{from}} to {{to}}",
+        "free": "{{length}} free",
+        "scheduleAt": "Schedule at {{time}}",
+        "scheduled": "Scheduled for {{time}}",
+        "unscheduledCount": "{{count}} unscheduled",
+        "lateCount": "{{count}} late",
+        "show": "Show",
+        "closeUnscheduled": "Close unscheduled tasks"
+    },
+    "week": {
+        "previous": "Previous week",
+        "next": "Next week",
+        "summary": "{{planned}} on a day, {{flexible}} flexible",
+        "windowsTitle": "Any day in this window",
+        "windowsHint": "Drag one onto a day to give it a date.",
+        "until": "until {{date}}",
+        "today": "{{day}}, today",
+        "nothingDue": "Nothing due",
+        "taskCount_one": "{{count}} task",
+        "taskCount_other": "{{count}} tasks",
+        "noTime": "No time",
+        "moved": "Moved to {{day}}"
+    },
+    "timing": {
+        "label": "When",
+        "modes": {
+            "date": "On a date",
+            "window": "In a window",
+            "someday": "Someday"
+        },
+        "date": "Date",
+        "time": "Time (optional)",
+        "repeat": "Repeat",
+        "repeats": {
+            "none": "Does not repeat",
+            "daily": "Every day",
+            "weekday": "Every weekday",
+            "weekly": "Every week",
+            "monthly": "Every month",
+            "yearly": "Every year",
+            "custom": "Custom, from the source"
+        },
+        "window": "Do it by",
+        "windows": {
+            "this_week": "This week, by {{date}}",
+            "this_month": "This month, by {{date}}"
+        },
+        "nudge": "Remind me",
+        "nudges": {
+            "none": "Never",
+            "daily": "Every day",
+            "weekly": "Every week"
         }
     }
 }

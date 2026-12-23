@@ -19,7 +19,8 @@ function renderBar(overrides: Partial<FilterBarProps> = {}): {
             onToggleCondition={onToggleCondition}
             onClearConditions={onClearConditions}
             sources={['local', 'todoist']}
-            onNewTask={vi.fn()}
+            text=""
+            onTextChange={vi.fn()}
             {...overrides}
         />,
     );
@@ -36,7 +37,7 @@ describe('FilterBar', () => {
         renderBar();
 
         expect(screen.getByRole('radio', { name: 'Upcoming' })).toBeInTheDocument();
-        expect(screen.queryByRole('checkbox', { name: 'Overdue' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('checkbox', { name: 'Late' })).not.toBeInTheDocument();
     });
 
     it('reports which conditions are applied', async () => {
@@ -44,7 +45,7 @@ describe('FilterBar', () => {
 
         await openMenu();
 
-        expect(screen.getByRole('checkbox', { name: 'Overdue' })).toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'Late' })).toBeChecked();
         expect(screen.getByRole('checkbox', { name: 'No due date' })).not.toBeChecked();
     });
 
@@ -75,24 +76,22 @@ describe('FilterBar', () => {
         expect(onClearConditions).toHaveBeenCalled();
     });
 
-    it('opens the add form from the row', async () => {
-        const onNewTask = vi.fn();
+    it('names every source the app can sync', async () => {
+        renderBar({ sources: ['google_tasks', 'notion'] });
 
-        render(
-            <FilterBar
-                filter="all"
-                onFilterChange={vi.fn()}
-                conditions={[]}
-                onToggleCondition={vi.fn()}
-                onClearConditions={vi.fn()}
-                sources={[]}
-                onNewTask={onNewTask}
-            />,
-        );
+        await openMenu();
 
-        await userEvent.click(screen.getByRole('button', { name: 'New task' }));
-
-        expect(onNewTask).toHaveBeenCalled();
+        expect(screen.getByRole('checkbox', { name: 'Google Tasks' })).toBeInTheDocument();
+        expect(screen.getByRole('checkbox', { name: 'Notion' })).toBeInTheDocument();
     });
 
+    it('hands back what is typed', async () => {
+        const onTextChange = vi.fn();
+
+        renderBar({ onTextChange });
+
+        await userEvent.type(screen.getByRole('searchbox', { name: 'Filter by text' }), 'x');
+
+        expect(onTextChange).toHaveBeenCalledWith('x');
+    });
 });

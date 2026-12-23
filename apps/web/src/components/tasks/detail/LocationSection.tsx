@@ -3,12 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Button, Input } from '@ctm/ui';
 import type { LocationDto } from '@ctm/api-client';
 import { DetailSection, FIELD_HEIGHT_CLASS } from './DetailSection.js';
-import type { FieldOwnership } from './field-ownership.js';
 
 type LocationSectionProps = {
     locations: LocationDto[];
     onChange: (locations: LocationDto[]) => void;
-    ownership: FieldOwnership;
     disabled: boolean;
 };
 
@@ -16,7 +14,6 @@ type LocationSectionProps = {
 export function LocationSection({
     locations,
     onChange,
-    ownership,
     disabled,
 }: LocationSectionProps): React.JSX.Element {
     const { t } = useTranslation();
@@ -26,9 +23,9 @@ export function LocationSection({
     const canAdd = name.trim().length > 0 && url.trim().length > 0 && !disabled;
 
     return (
-        <DetailSection title={t('taskDetail.locations.title')} ownership={ownership}>
+        <DetailSection title={t('taskDetail.locations.title')}>
             {locations.length === 0 ? (
-                <p className="text-xs text-muted">{t('taskDetail.locations.empty')}</p>
+                <p className="text-[13px] text-muted">{t('taskDetail.locations.empty')}</p>
             ) : (
                 <ul className="flex flex-col gap-1.5">
                     {locations.map((location, index) => (
@@ -56,7 +53,7 @@ export function LocationSection({
                 </ul>
             )}
 
-            <div className="flex flex-col gap-2 md:flex-row md:items-end">
+            <div className="flex flex-col gap-2">
                 <div className="flex-1">
                     <Input
                         label={t('taskDetail.locations.nameLabel')}

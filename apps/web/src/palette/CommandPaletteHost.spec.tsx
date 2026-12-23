@@ -1,39 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { CommandPaletteHost } from './CommandPaletteHost.js';
-import { DensityProvider } from '../theme/DensityContext.js';
-import { ThemeProvider } from '../theme/ThemeContext.js';
+import { renderInWorkspace } from '../test-render.js';
+import { makeTask } from '../test-tasks.js';
+import { useWorkspace } from '../workspace/WorkspaceContext.js';
 
 const logout = vi.fn();
+const api = { listTasks: vi.fn() };
 
 vi.mock('../auth/AuthContext.js', () => ({
-    useAuth: () => ({ logout }),
+    useAuth: () => ({ api, logout }),
 }));
 
-function Location(): React.JSX.Element {
-    return <span data-testid="path">{useLocation().pathname}</span>;
+function OpenSearch(): React.JSX.Element {
+    const { setOverlay } = useWorkspace();
+
+    return <button onClick={() => setOverlay('search')}>Open search</button>;
 }
 
 function renderHost(): void {
-    render(
-        <MemoryRouter initialEntries={['/tasks']}>
-            <ThemeProvider>
-                <DensityProvider>
-                    <CommandPaletteHost />
-                    <Routes>
-                        <Route path="*" element={<Location />} />
-                    </Routes>
-                </DensityProvider>
-            </ThemeProvider>
-        </MemoryRouter>,
-    );
+    renderInWorkspace({
+        path: '/tasks',
+        ui: (
+            <>
+                <OpenSearch />
+                <CommandPaletteHost />
+            </>
+        ),
+    });
 }
 
 describe('CommandPaletteHost', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        api.listTasks.mockResolvedValue([makeTask({ id: 't1', title: 'Renew home insurance' })]);
         localStorage.clear();
         document.documentElement.removeAttribute('data-density');
     });
@@ -45,13 +46,13 @@ describe('CommandPaletteHost', () => {
 
         await userEvent.keyboard('{Meta>}k{/Meta}');
 
-        expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Search and commands' })).toBeInTheDocument();
     });
 
-    it('opens from the visible trigger, for anyone without a keyboard', async () => {
+    it('opens from a control, for anyone without a keyboard', async () => {
         renderHost();
 
-        await userEvent.click(screen.getByRole('button', { name: 'Open the command palette' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Open search' }));
 
         expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
@@ -60,10 +61,10 @@ describe('CommandPaletteHost', () => {
         renderHost();
 
         await userEvent.keyboard('{Control>}k{/Control}');
-        await userEvent.type(screen.getByRole('combobox'), 'calendar');
+        await userEvent.type(screen.getByRole('combobox'), 'timeline');
         await userEvent.keyboard('{Enter}');
 
-        expect(screen.getByTestId('path')).toHaveTextContent('/calendar');
+        expect(screen.getByTestId('path')).toHaveTextContent('/timeline');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
@@ -76,6 +77,18 @@ describe('CommandPaletteHost', () => {
 
         expect(document.documentElement).toHaveAttribute('data-density', 'compact');
         expect(screen.getByTestId('path')).toHaveTextContent('/tasks');
+    });
+
+    it('finds a task and opens it', async () => {
+        renderHost();
+
+        await userEvent.keyboard('{Control>}k{/Control}');
+        await userEvent.type(screen.getByRole('combobox'), 'insurance');
+        await screen.findByRole('option', { name: /Renew home insurance/ });
+        await userEvent.keyboard('{Enter}');
+
+        expect(screen.getByTestId('path')).toHaveTextContent('/tasks?taskId=t1');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('closes on escape', async () => {

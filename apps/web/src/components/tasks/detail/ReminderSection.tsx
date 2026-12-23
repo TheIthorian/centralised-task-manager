@@ -1,16 +1,14 @@
 import { useId, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@ctm/ui';
 import type { ReminderDto } from '@ctm/api-client';
 import { useAuth } from '../../../auth/AuthContext.js';
 import { DATE_FIELD_CLASS, DetailSection, FIELD_CONTROL_CLASS, FIELD_HEIGHT_CLASS, FIELD_LABEL_CLASS } from './DetailSection.js';
-import type { FieldOwnership } from './field-ownership.js';
 
 type ReminderSectionProps = {
     taskId: string;
     reminders: ReminderDto[];
-    ownership: FieldOwnership;
     disabled: boolean;
 };
 
@@ -18,11 +16,11 @@ type ReminderSectionProps = {
 export function ReminderSection({
     taskId,
     reminders: initialReminders,
-    ownership,
     disabled,
 }: ReminderSectionProps): React.JSX.Element {
     const { t, i18n } = useTranslation();
     const { api } = useAuth();
+    const queryClient = useQueryClient();
     const fieldId = useId();
     const [reminders, setReminders] = useState<ReminderDto[]>(initialReminders);
     const [remindAt, setRemindAt] = useState('');
@@ -32,6 +30,7 @@ export function ReminderSection({
         onSuccess: (added: ReminderDto) => {
             setReminders((current) => [...current, added]);
             setRemindAt('');
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
         },
     });
 
@@ -39,15 +38,16 @@ export function ReminderSection({
         mutationFn: (index: number) => api.removeReminder({ id: taskId, index }),
         onSuccess: (_data: unknown, index: number) => {
             setReminders((current) => current.filter((_, position) => position !== index));
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
         },
     });
 
     const busy = disabled || addMutation.isPending || removeMutation.isPending;
 
     return (
-        <DetailSection title={t('taskDetail.reminders.title')} ownership={ownership}>
+        <DetailSection title={t('taskDetail.reminders.title')}>
             {reminders.length === 0 ? (
-                <p className="text-xs text-muted">{t('taskDetail.reminders.empty')}</p>
+                <p className="text-[13px] text-muted">{t('taskDetail.reminders.empty')}</p>
             ) : (
                 <ul className="flex flex-col gap-1.5">
                     {reminders.map((reminder, index) => {
@@ -55,7 +55,7 @@ export function ReminderSection({
 
                         return (
                             <li key={reminder.remindAt} className="flex items-center justify-between gap-3">
-                                <span className={reminder.firedAt ? 'text-xs text-muted' : 'text-xs text-fg'}>
+                                <span className={reminder.firedAt ? 'text-[13px] text-muted' : 'text-[13px] text-fg'}>
                                     {reminder.firedAt ? t('taskDetail.reminders.sent', { when }) : when}
                                 </span>
                                 <Button

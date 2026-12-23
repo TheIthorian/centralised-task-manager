@@ -1,12 +1,11 @@
 import { useId, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button } from '@ctm/ui';
 import type { RelationType, TaskDto, TaskRelationDto } from '@ctm/api-client';
 import { useAuth } from '../../../auth/AuthContext.js';
 import { DetailSection, FIELD_CONTROL_CLASS, FIELD_HEIGHT_CLASS, FIELD_LABEL_CLASS } from './DetailSection.js';
 import { DetailSelect } from './DetailSelect.js';
-import type { FieldOwnership } from './field-ownership.js';
 
 const RELATION_TYPES: RelationType[] = ['parent', 'child', 'next', 'previous', 'related'];
 
@@ -16,7 +15,6 @@ type RelationSectionProps = {
     taskId: string;
     relations: TaskRelationDto[];
     candidates: TaskDto[];
-    ownership: FieldOwnership;
     disabled: boolean;
 };
 
@@ -25,11 +23,11 @@ export function RelationSection({
     taskId,
     relations: initialRelations,
     candidates,
-    ownership,
     disabled,
 }: RelationSectionProps): React.JSX.Element {
     const { t } = useTranslation();
     const { api } = useAuth();
+    const queryClient = useQueryClient();
     const searchId = useId();
     const listId = useId();
     const [relations, setRelations] = useState<TaskRelationDto[]>(initialRelations);
@@ -45,12 +43,16 @@ export function RelationSection({
             setTargetTaskId('');
             setSearch('');
             setMenuOpen(false);
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
         },
     });
 
     const removeMutation = useMutation({
         mutationFn: (dto: TaskRelationDto) => api.removeRelation({ id: taskId, dto }),
-        onSuccess: (updated: TaskDto) => setRelations(updated.relations),
+        onSuccess: (updated: TaskDto) => {
+            setRelations(updated.relations);
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+        },
     });
 
     const busy = disabled || addMutation.isPending || removeMutation.isPending;
@@ -58,9 +60,9 @@ export function RelationSection({
     const matches = matchTasks({ tasks: candidates, excludeId: taskId, term: search });
 
     return (
-        <DetailSection title={t('taskDetail.relations.title')} ownership={ownership}>
+        <DetailSection title={t('taskDetail.relations.title')}>
             {relations.length === 0 ? (
-                <p className="text-xs text-muted">{t('taskDetail.relations.empty')}</p>
+                <p className="text-[13px] text-muted">{t('taskDetail.relations.empty')}</p>
             ) : (
                 <ul className="flex flex-col gap-1.5">
                     {relations.map((relation) => {
@@ -89,7 +91,7 @@ export function RelationSection({
                 </ul>
             )}
 
-            <div className="flex flex-col gap-2 md:flex-row md:items-end">
+            <div className="flex flex-col gap-2">
                 <DetailSelect
                     label={t('taskDetail.relations.typeLabel')}
                     value={type}
@@ -128,10 +130,10 @@ export function RelationSection({
                     {menuOpen && (
                         <ul
                             id={listId}
-                            className="absolute inset-x-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-ctm border border-line bg-panel"
+                            className="absolute inset-x-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-ctm border border-line bg-raised shadow-overlay"
                         >
                             {matches.length === 0 ? (
-                                <li className="px-3 py-2 text-xs text-muted">
+                                <li className="px-3 py-2 text-[13px] text-muted">
                                     {t('taskDetail.relations.noMatches')}
                                 </li>
                             ) : (

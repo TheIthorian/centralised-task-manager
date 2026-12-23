@@ -35,12 +35,12 @@ const router = createBrowserRouter([
                 path: '/',
                 lazy: async () => ({ Component: (await import('./components/layout/ProtectedShell.js')).ProtectedShell }),
                 children: [
-                    { index: true, element: <Navigate to="/tasks" replace /> },
+                    { index: true, element: <Navigate to="/day" replace /> },
+                    { path: 'day', lazy: async () => ({ Component: (await import('./pages/DayPage.js')).DayPage }) },
+                    { path: 'week', lazy: async () => ({ Component: (await import('./pages/WeekPage.js')).WeekPage }) },
                     { path: 'tasks', lazy: async () => ({ Component: (await import('./pages/TasksPage.js')).TasksPage }) },
-                    {
-                        path: 'calendar',
-                        lazy: async () => ({ Component: (await import('./pages/CalendarPage.js')).CalendarPage }),
-                    },
+                    // Kept so bookmarks to the calendar still land somewhere.
+                    { path: 'calendar', element: <Navigate to="/week" replace /> },
                     {
                         path: 'timeline',
                         lazy: async () => ({ Component: (await import('./pages/TimelinePage.js')).TimelinePage }),

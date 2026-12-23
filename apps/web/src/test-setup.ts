@@ -1,5 +1,9 @@
 import '@testing-library/jest-dom';
+import { toHaveNoViolations } from 'jest-axe';
+import { expect } from 'vitest';
 import { initI18n } from './i18n/index.js';
+
+expect.extend(toHaveNoViolations);
 
 // Tests query by visible text, so they need the real catalogue rather than key paths.
 await initI18n();
