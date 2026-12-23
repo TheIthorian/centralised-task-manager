@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Banner, Button, Icon } from '@ctm/ui';
+import { Banner, Button, Icon, Select } from '@ctm/ui';
 import type { LocationDto, TaskDto, UpdateTaskDto } from '@ctm/api-client';
 import { getErrorMessage } from '../../api/error-message.js';
 import { useNow } from '../../hooks/useNow.js';
@@ -205,19 +205,18 @@ export function TaskDetail({ task, headingId, onClose }: TaskDetailProps): React
                                 className={FIELD_CONTROL_CLASS}
                             />
                         </div>
-                        <select
+                        <Select
                             aria-label={t('taskDetail.fields.lengthUnit')}
                             value={unit}
                             disabled={busy}
                             onChange={(event) => setUnit(event.target.value === 'day' ? 'day' : 'minute')}
-                            className={`${FIELD_CONTROL_CLASS} !w-auto !px-1.5`}
                         >
                             {DURATION_UNITS.map((value) => (
                                 <option key={value} value={value}>
                                     {t(`taskDetail.lengthUnits.${value}`)}
                                 </option>
                             ))}
-                        </select>
+                        </Select>
                     </div>
                 </div>
 

@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import { FIELD_CONTROL_CLASS, FIELD_LABEL_CLASS } from './DetailSection.js';
+import { Select } from '@ctm/ui';
+import { FIELD_LABEL_CLASS } from './DetailSection.js';
 
 type DetailSelectProps<T extends string> = {
     label: string;
@@ -24,7 +25,7 @@ export function DetailSelect<T extends string>({
             <label htmlFor={id} className={FIELD_LABEL_CLASS}>
                 {label}
             </label>
-            <select
+            <Select
                 id={id}
                 value={value}
                 disabled={disabled}
@@ -35,14 +36,13 @@ export function DetailSelect<T extends string>({
 
                     if (next) onChange(next.value);
                 }}
-                className={FIELD_CONTROL_CLASS}
             >
                 {options.map((option) => (
                     <option key={option.value} value={option.value}>
                         {option.label}
                     </option>
                 ))}
-            </select>
+            </Select>
         </div>
     );
 }

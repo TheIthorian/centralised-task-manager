@@ -201,7 +201,7 @@ function PlannedTask({ block, top, span }: { block: DayBlock; top: number; span:
             onDragStart={(event) => dragTask({ event, id: task.id })}
             aria-disabled={pending}
             className={clsx(
-                'absolute flex items-start gap-2.5 overflow-hidden rounded-ctm border bg-block px-2 py-1',
+                '@container absolute flex items-start gap-2.5 overflow-hidden rounded-ctm border bg-block px-2 py-1',
                 selectedId === task.id ? 'border-accent ring-1 ring-accent' : 'border-line',
                 pending && 'opacity-55',
             )}
@@ -227,12 +227,7 @@ function PlannedTask({ block, top, span }: { block: DayBlock; top: number; span:
                 className="flex h-full min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-[4px] text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{task.title}</span>
-                <span
-                    className={clsx(
-                        'shrink-0 text-[13px] tabular-nums text-muted',
-                        block.columns > 1 && 'hidden xl:inline',
-                    )}
-                >
+                <span className="sr-only shrink-0 text-[13px] tabular-nums text-muted @[280px]:not-sr-only">
                     {span}
                 </span>
             </button>

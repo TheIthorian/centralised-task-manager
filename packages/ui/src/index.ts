@@ -21,6 +21,7 @@ export { Kbd } from './Kbd.js';
 export { LinkButton } from './LinkButton.js';
 export { Modal } from './Modal.js';
 export { SegmentedControl } from './SegmentedControl.js';
+export { Select } from './Select.js';
 export { Sheet } from './Sheet.js';
 export type { SheetProps } from './Sheet.js';
 export { Skeleton } from './Skeleton.js';
