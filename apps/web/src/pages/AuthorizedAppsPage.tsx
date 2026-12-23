@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Banner, Button, Skeleton } from '@ctm/ui';
 import { getErrorMessage } from '../api/error-message.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { AssistantList } from '../components/settings/AssistantList.js';
 import { AuthorizedAppRow } from '../components/settings/AuthorizedAppRow.js';
 import { SettingsPage } from '../components/settings/SettingsPage.js';
-import { McpConnectorCard } from '../components/sources/McpConnectorCard.js';
 
-/** Settings: connecting an assistant, and the apps that already have access. */
+/** Settings: the apps that have access, and the assistants that could be given it. */
 export function AuthorizedAppsPage(): React.JSX.Element {
     const { t } = useTranslation();
     const { api } = useAuth();
@@ -20,8 +20,6 @@ export function AuthorizedAppsPage(): React.JSX.Element {
 
     return (
         <SettingsPage title={t('apps.title')} description={t('apps.description')}>
-            {appConfig && <McpConnectorCard mcpUrl={appConfig.mcpUrl} />}
-
             <section>
                 <h3 className="border-b border-line pb-2 text-sm font-semibold text-fg">{t('apps.withAccess')}</h3>
                 {apps.isPending && <Skeleton rows={3} />}
@@ -52,6 +50,8 @@ export function AuthorizedAppsPage(): React.JSX.Element {
                     </ul>
                 )}
             </section>
+
+            {appConfig && <AssistantList mcpUrl={appConfig.mcpUrl} />}
         </SettingsPage>
     );
 }
