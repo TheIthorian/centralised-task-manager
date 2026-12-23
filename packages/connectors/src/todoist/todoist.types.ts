@@ -19,6 +19,7 @@ export type TodoistTask = {
     completed_by_uid: string | null;
     updated_at: string;
     due: { date: string; timezone: string | null; string: string; lang: string; is_recurring: boolean } | null;
+    /** 1 (normal) to 4 (urgent). The Todoist apps label these the other way round: their p1 is 4 here. */
     priority: number;
     child_order: number;
     content: string;

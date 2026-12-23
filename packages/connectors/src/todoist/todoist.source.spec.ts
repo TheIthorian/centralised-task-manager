@@ -20,6 +20,29 @@ const tokens: OAuthTokens = {
     expiresAt: new Date(Date.now() + 3_600_000),
 };
 
+/** Central priority paired with the value Todoist's API uses for it. */
+const PRIORITY_PAIRS = [
+    { central: 1, todoist: 4 },
+    { central: 2, todoist: 3 },
+    { central: 3, todoist: 2 },
+    { central: 4, todoist: 1 },
+];
+
+function makeTodoistTask({ priority }: { priority: number }): object {
+    return {
+        id: 'task-1',
+        content: 'Task',
+        description: '',
+        checked: false,
+        priority,
+        due: null,
+        deadline: null,
+        duration: null,
+        parent_id: null,
+        labels: [],
+    };
+}
+
 describe('TodoistTaskSource', () => {
     let source: TodoistTaskSource;
     let mockHttp: any;
@@ -73,7 +96,7 @@ describe('TodoistTaskSource', () => {
                 title: 'Buy milk',
                 description: 'From the supermarket',
                 status: 'open',
-                priority: 2,
+                priority: 3,
                 tags: ['shopping', 'errands'],
                 deadline: null,
                 duration: null,
@@ -211,6 +234,50 @@ describe('TodoistTaskSource', () => {
         });
     });
 
+    describe('priority', () => {
+        it.each(PRIORITY_PAIRS)('reads Todoist $todoist as $central', async ({ central, todoist }) => {
+            mockHttp.get.mockResolvedValue({ results: [makeTodoistTask({ priority: todoist })], next_cursor: null });
+
+            const tasks = await source.fetchTasks(tokens);
+
+            expect(tasks[0].priority).toBe(central);
+        });
+
+        it.each(PRIORITY_PAIRS)('creates $central as Todoist $todoist', async ({ central, todoist }) => {
+            mockHttp.post.mockResolvedValue(makeTodoistTask({ priority: todoist }));
+
+            const task = await source.createTask(tokens, { title: 'Task', priority: central });
+
+            expect(mockHttp.post.mock.calls[0][1].priority).toBe(todoist);
+            expect(task.priority).toBe(central);
+        });
+
+        it.each(PRIORITY_PAIRS)('updates to $central as Todoist $todoist', async ({ central, todoist }) => {
+            mockHttp.post.mockResolvedValue(makeTodoistTask({ priority: todoist }));
+
+            const task = await source.updateTask(tokens, 'task-1', { priority: central });
+
+            expect(mockHttp.post.mock.calls[0][1].priority).toBe(todoist);
+            expect(task.priority).toBe(central);
+        });
+
+        it('creates with Todoist normal when no priority is given', async () => {
+            mockHttp.post.mockResolvedValue(makeTodoistTask({ priority: 1 }));
+
+            await source.createTask(tokens, { title: 'Task' });
+
+            expect(mockHttp.post.mock.calls[0][1].priority).toBe(1);
+        });
+
+        it('leaves priority out of an update that does not change it', async () => {
+            mockHttp.post.mockResolvedValue(makeTodoistTask({ priority: 1 }));
+
+            await source.updateTask(tokens, 'task-1', { title: 'Renamed' });
+
+            expect(mockHttp.post.mock.calls[0][1].priority).toBeUndefined();
+        });
+    });
+
     describe('createTask', () => {
         it('POSTs task fields to /tasks', async () => {
             mockHttp.post.mockResolvedValue({
@@ -232,7 +299,7 @@ describe('TodoistTaskSource', () => {
             expect(task.title).toBe('Buy coffee');
             expect(mockHttp.post).toHaveBeenCalledWith(
                 '/tasks',
-                expect.objectContaining({ content: 'Buy coffee', priority: 2 }),
+                expect.objectContaining({ content: 'Buy coffee', priority: 3 }),
                 { Authorization: 'Bearer test_access_token' },
             );
         });

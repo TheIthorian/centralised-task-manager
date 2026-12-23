@@ -170,11 +170,11 @@ describe('NotionTaskSource', () => {
             expect(tasks[0].status).toBe('done');
         });
 
-        it('maps priority High/Medium/Low to 3/2/1', async () => {
+        it('maps priority High/Medium/Low to 1/2/3', async () => {
             for (const [name, expected] of [
-                ['High', 3],
+                ['High', 1],
                 ['Medium', 2],
-                ['Low', 1],
+                ['Low', 3],
             ] as const) {
                 mockHttp.post.mockResolvedValue({
                     results: [makePage({ priority: name })],
@@ -245,7 +245,7 @@ describe('NotionTaskSource', () => {
 
             await source.createTask(
                 tokens,
-                { title: 'Prio Task', due: { date: new Date('2026-08-01') }, priority: 3 },
+                { title: 'Prio Task', due: { date: new Date('2026-08-01') }, priority: 1 },
                 connectionDetails,
             );
 
@@ -253,6 +253,52 @@ describe('NotionTaskSource', () => {
             const props = body['properties'] as Record<string, unknown>;
             expect(props['Due date']).toMatchObject({ date: { start: '2026-08-01' } });
             expect(props['Priority']).toMatchObject({ select: { name: 'High' } });
+        });
+    });
+
+    describe('writing priority', () => {
+        it.each([
+            { priority: 1, name: 'High' },
+            { priority: 2, name: 'Medium' },
+            { priority: 3, name: 'Low' },
+        ])('writes $priority as $name on create and update', async ({ priority, name }) => {
+            mockHttp.post.mockResolvedValue(makePage({ priority: name }));
+            mockHttp.patch.mockResolvedValue(makePage({ priority: name }));
+
+            const created = await source.createTask(tokens, { title: 'Task', priority }, connectionDetails);
+            const updated = await source.updateTask(tokens, 'page-1', { priority });
+
+            expect(mockHttp.post.mock.calls[0][1].properties['Priority']).toEqual({ select: { name } });
+            expect(mockHttp.patch.mock.calls[0][1].properties['Priority']).toEqual({ select: { name } });
+            expect(created.priority).toBe(priority);
+            expect(updated.priority).toBe(priority);
+        });
+
+        it('creates without a selection for priority 4', async () => {
+            mockHttp.post.mockResolvedValue(makePage());
+
+            await source.createTask(tokens, { title: 'Task', priority: 4 }, connectionDetails);
+
+            expect(mockHttp.post.mock.calls[0][1].properties).not.toHaveProperty('Priority');
+        });
+
+        it('clears the selection when updating to priority 4', async () => {
+            mockHttp.patch.mockResolvedValue(makePage({ priority: null }));
+
+            await source.updateTask(tokens, 'page-1', { priority: 4 });
+
+            expect(mockHttp.patch.mock.calls[0][1].properties['Priority']).toEqual({ select: null });
+        });
+
+        it('omits priority on create and update when none is given', async () => {
+            mockHttp.post.mockResolvedValue(makePage());
+            mockHttp.patch.mockResolvedValue(makePage());
+
+            await source.createTask(tokens, { title: 'Task' }, connectionDetails);
+            await source.updateTask(tokens, 'page-1', { title: 'Renamed' });
+
+            expect(mockHttp.post.mock.calls[0][1].properties).not.toHaveProperty('Priority');
+            expect(mockHttp.patch.mock.calls[0][1].properties).not.toHaveProperty('Priority');
         });
     });
 
