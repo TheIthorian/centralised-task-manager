@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { t } from 'i18next';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DataSection } from './DataSection.js';
@@ -39,18 +40,18 @@ describe('DataSection', () => {
 
         render(<DataSection />, { wrapper });
 
-        await userEvent.click(screen.getByRole('button', { name: /export my data/i }));
+        await userEvent.click(screen.getByRole('button', { name: t('data.export.action') }));
 
         await waitFor(() => {
             expect(mockApi.exportData).toHaveBeenCalled();
             expect(mockApi.downloadExportFile).toHaveBeenCalledTimes(2);
         });
-        expect(screen.getByText(/downloaded 2 files/i)).toBeInTheDocument();
+        expect(screen.getByText(t('data.export.done', { count: 2 }))).toBeInTheDocument();
     });
 
     it('import button is disabled until files are selected', () => {
         render(<DataSection />, { wrapper });
-        expect(screen.getByRole('button', { name: /^import$/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: t('data.import.action') })).toBeDisabled();
     });
 
     it('imports selected files with chosen conflict strategy and shows summary', async () => {
@@ -65,8 +66,8 @@ describe('DataSection', () => {
         const input = document.querySelector('input[type="file"]') as HTMLInputElement;
         await userEvent.upload(input, file);
 
-        await userEvent.click(screen.getByLabelText(/replace existing/i));
-        await userEvent.click(screen.getByRole('button', { name: /^import$/i }));
+        await userEvent.click(screen.getByLabelText(t('data.import.replace')));
+        await userEvent.click(screen.getByRole('button', { name: t('data.import.action') }));
 
         await waitFor(() => {
             expect(mockApi.importData).toHaveBeenCalledWith({
@@ -74,6 +75,8 @@ describe('DataSection', () => {
                 onConflict: 'replace',
             });
         });
-        expect(screen.getByText(/imported 3 tasks\. skipped 2 tasks\./i)).toBeInTheDocument();
+        expect(
+            screen.getByText(`${t('data.import.done', { count: 3 })} ${t('data.import.skipped', { count: 2 })}`),
+        ).toBeInTheDocument();
     });
 });

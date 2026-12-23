@@ -10,11 +10,20 @@ export async function initI18n(): Promise<void> {
     if (i18next.isInitialized) return;
 
     await i18next.use(initReactI18next).init({
-        lng: 'en',
+        lng: englishLocale(),
+        // The copy is one catalogue for every region; only dates and numbers differ.
+        load: 'languageOnly',
         fallbackLng: false,
         defaultNS: 'app',
         ns: ['app'],
         resources: { en: { app: en } },
         interpolation: { escapeValue: false },
     });
+}
+
+/** The reader's own English, so a date reads "12 May" or "May 12" as they expect. */
+function englishLocale(): string {
+    const preferred = typeof navigator === 'undefined' ? [] : navigator.languages;
+
+    return preferred.find((language) => /^en\b/i.test(language)) ?? 'en';
 }

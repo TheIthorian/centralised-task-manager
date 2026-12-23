@@ -26,21 +26,29 @@ const router = createBrowserRouter([
         errorElement: <ErrorPage />,
         children: [
             { path: '/login', element: <LoginPage /> },
-            { path: '/register', lazy: async () => ({ Component: (await import('./pages/RegisterPage.js')).RegisterPage }) },
+            {
+                path: '/register',
+                lazy: async () => ({ Component: (await import('./pages/RegisterPage.js')).RegisterPage }),
+            },
             {
                 path: '/oauth/consent',
                 lazy: async () => ({ Component: (await import('./pages/OAuthConsentPage.js')).OAuthConsentPage }),
             },
             {
                 path: '/',
-                lazy: async () => ({ Component: (await import('./components/layout/ProtectedShell.js')).ProtectedShell }),
+                lazy: async () => ({
+                    Component: (await import('./components/layout/ProtectedShell.js')).ProtectedShell,
+                }),
                 children: [
                     { index: true, element: <Navigate to="/tasks" replace /> },
-                    { path: 'tasks', lazy: async () => ({ Component: (await import('./pages/TasksPage.js')).TasksPage }) },
+                    { path: 'day', lazy: async () => ({ Component: (await import('./pages/DayPage.js')).DayPage }) },
+                    { path: 'week', lazy: async () => ({ Component: (await import('./pages/WeekPage.js')).WeekPage }) },
                     {
-                        path: 'calendar',
-                        lazy: async () => ({ Component: (await import('./pages/CalendarPage.js')).CalendarPage }),
+                        path: 'tasks',
+                        lazy: async () => ({ Component: (await import('./pages/TasksPage.js')).TasksPage }),
                     },
+                    // Kept so bookmarks to the calendar still land somewhere.
+                    { path: 'calendar', element: <Navigate to="/week" replace /> },
                     {
                         path: 'timeline',
                         lazy: async () => ({ Component: (await import('./pages/TimelinePage.js')).TimelinePage }),
@@ -49,7 +57,18 @@ const router = createBrowserRouter([
                         path: 'settings',
                         lazy: async () => ({ Component: (await import('./pages/SettingsLayout.js')).SettingsLayout }),
                         children: [
-                            { index: true, element: <Navigate to="/settings/connectors" replace /> },
+                            {
+                                index: true,
+                                lazy: async () => ({
+                                    Component: (await import('./pages/SettingsLayout.js')).SettingsIndex,
+                                }),
+                            },
+                            {
+                                path: 'appearance',
+                                lazy: async () => ({
+                                    Component: (await import('./pages/AppearancePage.js')).AppearancePage,
+                                }),
+                            },
                             {
                                 path: 'connectors',
                                 lazy: async () => ({

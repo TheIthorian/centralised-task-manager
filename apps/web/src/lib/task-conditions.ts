@@ -1,4 +1,5 @@
 import type { TaskDto } from '@ctm/api-client';
+import { daysBetween, timingOf } from './task-timing.js';
 
 export type DueCondition = 'overdue' | 'today' | 'week' | 'none';
 export type FieldCondition = 'noDate' | 'noDuration' | 'hasReminder';
@@ -67,13 +68,7 @@ export function toggleCondition({
 }
 
 /** True when the condition is currently applied. */
-export function hasCondition({
-    conditions,
-    condition,
-}: {
-    conditions: Condition[];
-    condition: Condition;
-}): boolean {
+export function hasCondition({ conditions, condition }: { conditions: Condition[]; condition: Condition }): boolean {
     return conditions.some((c) => isSame(c, condition));
 }
 
@@ -129,24 +124,16 @@ function matchesOne({ task, condition, now }: { task: TaskDto; condition: Condit
         return task.reminders.length > 0;
     }
 
-    const due = task.due?.date;
+    const timing = timingOf({ task, now });
 
-    if (!due) return condition.value === 'none';
+    if (timing.kind !== 'day' && timing.kind !== 'time') return condition.value === 'none';
     if (condition.value === 'none') return false;
 
-    // Days are compared from the start of today, so a task due at 09:00 is not overdue at 17:00.
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const dueDay = startOfDayFromKey(due);
-    const daysAway = Math.round((dueDay.getTime() - startOfToday.getTime()) / 86_400_000);
+    // Days are compared, so a task due at 09:00 is not overdue at 17:00.
+    const daysAway = daysBetween({ from: now, to: timing.day });
 
     if (condition.value === 'overdue') return daysAway < 0;
     if (condition.value === 'today') return daysAway === 0;
 
     return daysAway >= 0 && daysAway <= 7;
-}
-
-function startOfDayFromKey(due: string): Date {
-    const [year, month, day] = due.slice(0, 10).split('-').map(Number);
-
-    return new Date(year as number, (month as number) - 1, day as number);
 }

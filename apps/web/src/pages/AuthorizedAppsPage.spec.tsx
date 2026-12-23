@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { t } from 'i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import type { AuthorizedAppDto } from '@ctm/api-client';
@@ -8,6 +9,7 @@ import { AuthorizedAppsPage } from './AuthorizedAppsPage.js';
 const mockApi = {
     getAuthorizedApps: vi.fn(),
     revokeAuthorizedApp: vi.fn(),
+    getAppConfig: vi.fn(async () => ({ mcpUrl: 'https://mcp.example.com' })),
     getBaseUrl: () => 'https://api.example.test',
 };
 
@@ -49,8 +51,8 @@ describe('AuthorizedAppsPage', () => {
 
         render(<AuthorizedAppsPage />, { wrapper });
 
-        expect(await screen.findByText('Verified')).toBeInTheDocument();
-        expect(screen.queryByText('Unverified')).not.toBeInTheDocument();
+        expect(await screen.findByText(t('authorizedApps.verified'))).toBeInTheDocument();
+        expect(screen.queryByText(t('authorizedApps.unverified'))).not.toBeInTheDocument();
     });
 
     it('marks an app that registered itself as unverified', async () => {
@@ -58,16 +60,16 @@ describe('AuthorizedAppsPage', () => {
 
         render(<AuthorizedAppsPage />, { wrapper });
 
-        expect(await screen.findByText('Unverified')).toBeInTheDocument();
+        expect(await screen.findByText(t('authorizedApps.unverified'))).toBeInTheDocument();
     });
 
-    it('drops the caveat about an app\'s own metadata once it is verified', async () => {
+    it("drops the caveat about an app's own metadata once it is verified", async () => {
         mockApi.getAuthorizedApps.mockResolvedValue([{ ...appWithMetadata, isVerified: true }]);
 
         render(<AuthorizedAppsPage />, { wrapper });
 
         expect(await screen.findByText('https://example.com')).toBeInTheDocument();
-        expect(screen.queryByText(/the app supplied these details itself/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(t('authorizedApps.declared.unverifiedLabel'))).not.toBeInTheDocument();
     });
 
     it('shows the metadata an app declared about itself', async () => {
@@ -85,12 +87,13 @@ describe('AuthorizedAppsPage', () => {
     it('renders declared metadata as text, never as links or images', async () => {
         mockApi.getAuthorizedApps.mockResolvedValue([appWithMetadata]);
 
-        const { container } = render(<AuthorizedAppsPage />, { wrapper });
+        render(<AuthorizedAppsPage />, { wrapper });
 
-        await screen.findByText('https://example.com/tos');
+        const app = (await screen.findByText('https://example.com/tos')).closest('li');
 
+        expect(app).toHaveTextContent('Metadata App');
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
-        expect(container.querySelector('img')).toBeNull();
+        expect(app?.querySelector('img')).toBeNull();
     });
 
     it('renders the logo this server serves, never the URL the app declared', async () => {
@@ -100,7 +103,7 @@ describe('AuthorizedAppsPage', () => {
 
         render(<AuthorizedAppsPage />, { wrapper });
 
-        const logo = await screen.findByRole('img', { name: 'Logo declared by Metadata App' });
+        const logo = await screen.findByRole('img', { name: t('authorizedApps.logoAlt', { name: 'Metadata App' }) });
 
         expect(logo).toHaveAttribute('src', 'https://api.example.test/oauth/clients/client_abc/logo');
     });
@@ -120,6 +123,6 @@ describe('AuthorizedAppsPage', () => {
         render(<AuthorizedAppsPage />, { wrapper });
 
         expect(await screen.findByText('Bare App')).toBeInTheDocument();
-        expect(screen.queryByText(/the app supplied these details itself/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(t('authorizedApps.declared.unverifiedLabel'))).not.toBeInTheDocument();
     });
 });

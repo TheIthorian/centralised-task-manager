@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { t } from 'i18next';
 import { MemoryRouter } from 'react-router';
 
 // Mock useRouteError to control what error is returned
@@ -26,7 +27,7 @@ describe('ErrorPage', () => {
                 <ErrorPage />
             </MemoryRouter>,
         );
-        expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: t('errors.generic') })).toBeInTheDocument();
     });
 
     it('renders reload button', () => {
@@ -36,7 +37,7 @@ describe('ErrorPage', () => {
                 <ErrorPage />
             </MemoryRouter>,
         );
-        expect(screen.getByRole('button', { name: /reload/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: t('crash.reload') })).toBeInTheDocument();
     });
 
     it('renders go home link', () => {
@@ -46,7 +47,7 @@ describe('ErrorPage', () => {
                 <ErrorPage />
             </MemoryRouter>,
         );
-        expect(screen.getByRole('link', { name: /go to tasks/i })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: t('nav.backToTasks') })).toBeInTheDocument();
     });
 
     it('handles non-Error thrown values', () => {
@@ -56,7 +57,7 @@ describe('ErrorPage', () => {
                 <ErrorPage />
             </MemoryRouter>,
         );
-        expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: t('errors.generic') })).toBeInTheDocument();
         expect(screen.getByText('a plain string error')).toBeInTheDocument();
     });
 });

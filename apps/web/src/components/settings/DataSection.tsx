@@ -1,11 +1,119 @@
 import { useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import type { ImportResponseDto } from '@ctm/api-client';
 import { Button } from '@ctm/ui';
-import { useAuth } from '../../auth/AuthContext.js';
 import { getErrorMessage } from '../../api/error-message.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { FormError } from '../FormError.js';
 
 type OnConflict = 'replace' | 'ignore';
+
+const CONFLICT_CHOICES: OnConflict[] = ['ignore', 'replace'];
+
+/** Take a copy of everything out as JSON, or bring tasks back in from one. */
+export function DataSection(): React.JSX.Element {
+    const { t } = useTranslation();
+    const { api } = useAuth();
+    const queryClient = useQueryClient();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [files, setFiles] = useState<File[]>([]);
+    const [onConflict, setOnConflict] = useState<OnConflict>('ignore');
+
+    const exportData = useMutation({
+        mutationFn: async (): Promise<number> => {
+            const { exportId, files: parts } = await api.exportData();
+
+            for (const part of parts) {
+                const blob = await api.downloadExportFile({ exportId, filename: part.filename });
+
+                triggerDownload({ blob, filename: part.filename });
+            }
+
+            return parts.length;
+        },
+    });
+
+    const importData = useMutation({
+        mutationFn: (): Promise<ImportResponseDto> => api.importData({ files, onConflict }),
+        onSuccess: async () => {
+            setFiles([]);
+
+            if (fileInputRef.current) fileInputRef.current.value = '';
+
+            await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+        },
+    });
+
+    return (
+        <>
+            <section className="flex flex-col items-start gap-3 border-t border-hair pt-6">
+                <h3 className="text-sm font-semibold text-fg">{t('data.export.title')}</h3>
+                <p className="max-w-[60ch] text-sm text-muted">{t('data.export.body')}</p>
+                <Button variant="secondary" onClick={() => exportData.mutate()} disabled={exportData.isPending}>
+                    {exportData.isPending ? t('data.export.pending') : t('data.export.action')}
+                </Button>
+                <p aria-live="polite" className="text-sm text-fg empty:hidden">
+                    {exportData.isSuccess && t('data.export.done', { count: exportData.data })}
+                </p>
+                <FormError
+                    message={exportData.isError ? getErrorMessage(exportData.error, t('errors.tryAgain')) : null}
+                />
+            </section>
+
+            <section className="flex flex-col items-start gap-3 border-t border-hair pt-6">
+                <h3 className="text-sm font-semibold text-fg">{t('data.import.title')}</h3>
+                <p className="max-w-[60ch] text-sm text-muted">{t('data.import.body')}</p>
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    multiple
+                    aria-label={t('data.import.files')}
+                    onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+                    className="block min-h-11 w-full max-w-[400px] rounded-ctm text-sm text-fg file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-ctm file:border file:border-solid file:border-line file:bg-panel file:px-3.5 file:text-sm file:font-medium file:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:min-h-0"
+                />
+                <fieldset>
+                    <legend className="pb-1 text-[13px] font-medium text-fg">{t('data.import.conflict')}</legend>
+                    {CONFLICT_CHOICES.map((choice) => (
+                        <label
+                            key={choice}
+                            className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-fg md:min-h-8"
+                        >
+                            <input
+                                type="radio"
+                                name="onConflict"
+                                value={choice}
+                                checked={onConflict === choice}
+                                onChange={() => setOnConflict(choice)}
+                                className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            />
+                            {t(`data.import.${choice}`)}
+                        </label>
+                    ))}
+                </fieldset>
+                <Button
+                    variant="secondary"
+                    onClick={() => importData.mutate()}
+                    disabled={files.length === 0 || importData.isPending}
+                >
+                    {importData.isPending ? t('data.import.pending') : t('data.import.action')}
+                </Button>
+                <p aria-live="polite" className="text-sm text-fg empty:hidden">
+                    {importData.isSuccess && (
+                        <>
+                            {t('data.import.done', { count: importData.data.imported.tasks })}{' '}
+                            {t('data.import.skipped', { count: importData.data.skipped.tasks })}
+                        </>
+                    )}
+                </p>
+                <FormError
+                    message={importData.isError ? getErrorMessage(importData.error, t('errors.tryAgain')) : null}
+                />
+            </section>
+        </>
+    );
+}
 
 /** Trigger a browser download for an in-memory Blob. */
 function triggerDownload({ blob, filename }: { blob: Blob; filename: string }): void {
@@ -18,136 +126,4 @@ function triggerDownload({ blob, filename }: { blob: Blob; filename: string }): 
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-}
-
-/** Settings section: export all user data to JSON, and import it back. */
-export function DataSection(): React.JSX.Element {
-    const { api } = useAuth();
-
-    // ── Export ────────────────────────────────────────────────────────────
-    const exportMutation = useMutation({
-        mutationFn: async (): Promise<number> => {
-            const { exportId, files } = await api.exportData();
-
-            for (const file of files) {
-                const blob = await api.downloadExportFile({ exportId, filename: file.filename });
-
-                triggerDownload({ blob, filename: file.filename });
-            }
-
-            return files.length;
-        },
-    });
-
-    // ── Import ────────────────────────────────────────────────────────────
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [files, setFiles] = useState<File[]>([]);
-    const [onConflict, setOnConflict] = useState<OnConflict>('ignore');
-    const [summary, setSummary] = useState<ImportResponseDto | null>(null);
-
-    const importMutation = useMutation({
-        mutationFn: (): Promise<ImportResponseDto> => api.importData({ files, onConflict }),
-        onSuccess: (result) => {
-            setSummary(result);
-            setFiles([]);
-
-            if (fileInputRef.current) fileInputRef.current.value = '';
-        },
-    });
-
-    return (
-        <div className="bg-panel border border-line p-5 mb-8 rounded-ctm">
-            <h2 className="font-semibold text-sm tracking-wide text-fg mb-1">
-                Your Data
-            </h2>
-            <p className="text-muted font-medium text-xs mb-4">
-                Export all your tasks, notifications, and profile as JSON. Importing restores your tasks.
-            </p>
-
-            {/* Export */}
-            <div className="mb-6">
-                <Button onClick={() => exportMutation.mutate()} disabled={exportMutation.isPending}>
-                    {exportMutation.isPending ? 'Exporting…' : 'Export My Data'}
-                </Button>
-
-                {exportMutation.isSuccess && (
-                    <p className="text-accent font-medium text-sm mt-2">
-                        Downloaded {exportMutation.data} file{exportMutation.data === 1 ? '' : 's'}.
-                    </p>
-                )}
-
-                {exportMutation.isError && (
-                    <p className="text-warn font-medium text-sm mt-2">
-                        {getErrorMessage(exportMutation.error, 'Export failed. Please try again.')}
-                    </p>
-                )}
-            </div>
-
-            {/* Import */}
-            <div className="border-t border-line/10 pt-4">
-                <p className="font-semibold text-xs tracking-wide text-fg mb-2">
-                    Import Data
-                </p>
-
-                <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    multiple
-                    onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-                    className="block min-h-11 w-full text-sm font-medium text-fg mb-3 md:min-h-0 file:mr-3 file:border file:border-line file:bg-panel file:px-3 file:py-1 file:font-semibold file:uppercase file:text-xs file:text-fg rounded-ctm"
-                />
-
-                <fieldset className="mb-3">
-                    <legend className="font-semibold text-xs tracking-wide text-fg mb-1">
-                        On Conflict
-                    </legend>
-                    <div className="flex gap-4">
-                        <label className="flex min-h-11 items-center gap-2 font-medium text-sm text-fg md:min-h-0">
-                            <input
-                                type="radio"
-                                className="h-5 w-5 md:h-auto md:w-auto"
-                                name="onConflict"
-                                value="ignore"
-                                checked={onConflict === 'ignore'}
-                                onChange={() => setOnConflict('ignore')}
-                            />
-                            Ignore existing
-                        </label>
-                        <label className="flex min-h-11 items-center gap-2 font-medium text-sm text-fg md:min-h-0">
-                            <input
-                                type="radio"
-                                className="h-5 w-5 md:h-auto md:w-auto"
-                                name="onConflict"
-                                value="replace"
-                                checked={onConflict === 'replace'}
-                                onChange={() => setOnConflict('replace')}
-                            />
-                            Replace existing
-                        </label>
-                    </div>
-                </fieldset>
-
-                <Button
-                    onClick={() => importMutation.mutate()}
-                    disabled={files.length === 0 || importMutation.isPending}
-                >
-                    {importMutation.isPending ? 'Importing…' : 'Import'}
-                </Button>
-
-                {importMutation.isError && (
-                    <p className="text-warn font-medium text-sm mt-2">
-                        {getErrorMessage(importMutation.error, 'Import failed. Please try again.')}
-                    </p>
-                )}
-
-                {summary && (
-                    <p className="text-accent font-medium text-sm mt-2">
-                        Imported {summary.imported.tasks} task{summary.imported.tasks === 1 ? '' : 's'}. Skipped{' '}
-                        {summary.skipped.tasks} task{summary.skipped.tasks === 1 ? '' : 's'}.
-                    </p>
-                )}
-            </div>
-        </div>
-    );
 }

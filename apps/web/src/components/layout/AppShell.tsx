@@ -1,44 +1,44 @@
 import { Outlet, useLocation } from 'react-router';
-import clsx from 'clsx';
-import { Sidebar } from './Sidebar.js';
-import { BottomTabs } from './BottomTabs.js';
-import { TopBar } from './TopBar.js';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../auth/AuthContext.js';
+import { useNotificationSocket } from '../../hooks/useNotificationSocket.js';
 import { CommandPaletteHost } from '../../palette/CommandPaletteHost.js';
+import { WorkspaceProvider } from '../../workspace/WorkspaceContext.js';
+import { NewTaskDialog } from '../tasks/NewTaskDialog.js';
+import { TaskDetailHost } from '../tasks/TaskDetailHost.js';
+import { BottomTabs } from './BottomTabs.js';
+import { Sidebar } from './Sidebar.js';
 
-/**
- * Views whose content is a grid rather than a list. A calendar month and a timeline track
- * both carry more information the wider they get, so they take the whole window. Reading
- * views keep a centred measure: left-aligned at 1440px the page looked broken rather than
- * spacious, and the space either side is where the task detail panel opens later.
- */
-const FULL_WIDTH_ROUTES = ['/calendar', '/timeline'];
-
-/** Responsive app layout: sidebar on desktop, bottom tabs on mobile. */
+/** The signed-in layout: navigation, the page, and the open task beside it. */
 export function AppShell(): React.JSX.Element {
+    const { t } = useTranslation();
+    const { api } = useAuth();
     const { pathname } = useLocation();
-    const fullWidth = FULL_WIDTH_ROUTES.some((route) => pathname.startsWith(route));
+
+    useNotificationSocket(api);
 
     return (
-        <div className="flex min-h-dvh">
-            <Sidebar />
-            {/* pt on mobile reserves room for the fixed notification bell, which would
-                otherwise sit on top of page headers. */}
-            <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto pb-16 pt-12 md:pb-0 md:pt-0">
-                {/* Keyed on the path so each navigation replays the entrance: without the key
-                    React reuses the node and the new page appears with no transition at all. */}
-                <div
-                    key={pathname}
-                    className={clsx(
-                        'w-full motion-safe:animate-[ctm-rise_var(--duration-surface)_var(--ease-surface)]',
-                        !fullWidth && 'mx-auto max-w-4xl',
-                    )}
+        <WorkspaceProvider>
+            <a
+                href="#main"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-ctm focus:bg-raised focus:px-3 focus:py-2 focus:text-accent focus:shadow-overlay"
+            >
+                {t('common.skipToContent')}
+            </a>
+            <div className="flex min-h-dvh bg-bg">
+                <Sidebar />
+                <main
+                    id="main"
+                    tabIndex={-1}
+                    className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] outline-none md:h-dvh md:overflow-y-auto md:pb-0"
                 >
                     <Outlet />
-                </div>
-            </main>
-            <TopBar />
-            <BottomTabs />
-            <CommandPaletteHost />
-        </div>
+                </main>
+                {!pathname.startsWith('/settings') && <TaskDetailHost />}
+                <BottomTabs />
+                <CommandPaletteHost />
+                <NewTaskDialog />
+            </div>
+        </WorkspaceProvider>
     );
 }

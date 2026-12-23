@@ -26,21 +26,12 @@ export type FilterMenuProps = {
  * A dropdown of checkbox groups. Filters are chosen together and then applied at once, which
  * a row of pills cannot do: every pill press is its own reflow of the list underneath.
  */
-export function FilterMenu({
-    label,
-    groups,
-    onToggle,
-    onClear,
-    clearLabel,
-}: FilterMenuProps): React.JSX.Element {
+export function FilterMenu({ label, groups, onToggle, onClear, clearLabel }: FilterMenuProps): React.JSX.Element {
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const panelId = useId();
 
-    const applied = groups.reduce(
-        (total, group) => total + group.options.filter((option) => option.checked).length,
-        0,
-    );
+    const applied = groups.reduce((total, group) => total + group.options.filter((option) => option.checked).length, 0);
 
     useEffect(() => {
         if (!open) return;
@@ -70,15 +61,15 @@ export function FilterMenu({
                 aria-controls={panelId}
                 onClick={() => setOpen((current) => !current)}
                 className={clsx(
-                    'inline-flex h-11 cursor-pointer items-center gap-2 rounded-ctm border px-3 text-[12.5px] md:h-8',
+                    'inline-flex h-11 cursor-pointer items-center gap-2 rounded-ctm border px-3 text-[13px] font-medium md:h-[34px]',
                     'transition-colors duration-press',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                    applied > 0 ? 'border-accent text-fg' : 'border-line text-muted hover:text-fg',
+                    applied > 0 ? 'border-accent text-fg' : 'border-line text-fg hover:bg-nav-bg',
                 )}
             >
                 {label}
                 {applied > 0 && (
-                    <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-fg tabular-nums">
+                    <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-fg tabular-nums">
                         {applied}
                     </span>
                 )}
@@ -92,16 +83,14 @@ export function FilterMenu({
                     id={panelId}
                     className={clsx(
                         'absolute left-0 top-full z-40 mt-1.5 w-60 overflow-hidden rounded-ctm border border-line',
-                        'bg-panel shadow-overlay',
+                        'bg-raised shadow-overlay',
                         'motion-safe:animate-[ctm-rise_140ms_cubic-bezier(.2,.8,.3,1)]',
                     )}
                 >
                     <div className="max-h-[320px] overflow-y-auto p-1.5">
                         {groups.map((group) => (
                             <fieldset key={group.id} className="border-0 p-0">
-                                <legend className="px-2 pb-1 pt-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted">
-                                    {group.label}
-                                </legend>
+                                <legend className="px-2 pb-1 pt-2 text-xs font-medium text-muted">{group.label}</legend>
                                 {group.options.map((option) => (
                                     // The whole row is the control, so the box and its text
                                     // cannot disagree about what a click does.
@@ -113,7 +102,7 @@ export function FilterMenu({
                                         onClick={() => onToggle({ groupId: group.id, value: option.value })}
                                         className={clsx(
                                             'flex w-full cursor-pointer items-center gap-2.5 rounded-ctm px-2 py-1.5',
-                                            'text-left text-[12.5px] text-fg hover:bg-nav-on-bg',
+                                            'text-left text-[13px] text-fg hover:bg-nav-on-bg',
                                             'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
                                         )}
                                     >
@@ -157,7 +146,7 @@ function CheckMark({ checked }: { checked: boolean }): React.JSX.Element {
             className={clsx(
                 'flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px]',
                 'transition-colors duration-press',
-                checked ? 'border-accent bg-accent text-accent-fg' : 'border-muted bg-panel',
+                checked ? 'border-primary bg-primary text-primary-fg' : 'border-muted bg-panel',
             )}
         >
             {checked && (

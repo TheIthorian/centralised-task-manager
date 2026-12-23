@@ -1,4 +1,7 @@
 {
+    "app": {
+        "name": "Central"
+    },
     "common": {
         "cancel": "Cancel",
         "save": "Save",
@@ -6,135 +9,162 @@
         "syncNow": "Sync now",
         "reconnect": "Reconnect",
         "skipToContent": "Skip to content",
-        "loading": "Loading…"
+        "loading": "Loading…",
+        "dismiss": "Dismiss",
+        "close": "Close",
+        "retry": "Try again",
+        "saving": "Saving…",
+        "copied": "Copied"
     },
     "nav": {
         "label": "Main",
-        "tasks": "Tasks",
-        "calendar": "Calendar",
+        "day": "Day",
+        "week": "Week",
         "timeline": "Timeline",
+        "tasks": "All tasks",
+        "sources": "Sources",
+        "addSource": "Add a source",
+        "needsSetup": "Finish setting up",
+        "needsReconnect": "Needs reconnecting",
         "settings": "Settings",
+        "backToTasks": "Back to tasks",
         "notifications": "Notifications",
-        "darkMode": "Dark",
-        "lightMode": "Light",
-        "logout": "Logout"
+        "search": "Search"
     },
     "tasks": {
-        "title": "Tasks",
         "openCount_one": "{{count}} open",
         "openCount_other": "{{count}} open",
-        "syncedAgo": "synced {{ago}}",
-        "newTask": "New task",
-        "searchOrRun": "Search or run",
         "shownCount": "{{count}} shown",
-        "groups": {
-            "overdue": "Overdue",
-            "today": "Today",
-            "thisWeek": "This week",
-            "upcoming": "Upcoming",
-            "noDate": "No date",
-            "done": "Done"
+        "newTask": "New task",
+        "titleLabel": "Task",
+        "titlePlaceholder": "What needs doing?",
+        "add": "Add task",
+        "adding": "Adding…",
+        "completeLabel": "Complete {{title}}",
+        "reopenLabel": "Reopen {{title}}",
+        "completed": "Task completed",
+        "reopened": "Task reopened",
+        "saved": "Changes saved",
+        "deleted": "Task deleted",
+        "movedToToday": "Moved to today",
+        "snoozed": "Now due {{date}}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "someday": "Someday",
+        "byWindow": "By {{date}}, {{left}}",
+        "lateSince": "{{day}}, {{late}}",
+        "dayAtTime": "{{day}}, {{time}}",
+        "lastDay": "last day",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "daysLate_one": "{{count}} day late",
+        "daysLate_other": "{{count}} days late",
+        "highPriority": "High priority",
+        "priorities": {
+            "1": "High",
+            "2": "Medium",
+            "3": "Low",
+            "4": "None"
         },
-        "empty": {
-            "overdue": "Nothing overdue. Everything with a due date is still ahead of you.",
-            "today": "Nothing due today.",
-            "thisWeek": "Nothing due this week.",
-            "upcoming": "Nothing scheduled beyond this week.",
-            "noDate": "Every task has a date.",
-            "done": "Nothing completed yet."
+        "lengths": {
+            "15": "15 minutes",
+            "30": "30 minutes",
+            "45": "45 minutes",
+            "60": "1 hour",
+            "90": "1 hour 30 minutes",
+            "120": "2 hours"
+        },
+        "columns": {
+            "done": "Done",
+            "title": "Task",
+            "due": "Due",
+            "length": "Length",
+            "priority": "Priority",
+            "source": "Source"
         },
         "filters": {
-            "none": "No conditions, showing everything.",
-            "remove": "Remove {{kind}} {{value}}",
+            "menuLabel": "Filter",
+            "sliceLabel": "Which tasks",
+            "clear": "Clear filters",
+            "text": "Filter by text",
+            "groups": {
+                "due": "Due",
+                "field": "Details",
+                "source": "Source"
+            },
             "due": {
-                "overdue": "Overdue",
+                "overdue": "Late",
                 "today": "Due today",
-                "week": "This week",
+                "week": "Due in 7 days",
                 "none": "No date"
             },
             "field": {
                 "noDate": "No due date",
-                "noDuration": "No duration",
+                "noDuration": "No length",
                 "hasReminder": "Has a reminder"
             },
             "sources": {
-                "local": "In app",
+                "local": "Central",
                 "todoist": "Todoist",
-                "google": "Google Tasks"
-            },
-            "menuLabel": "Filter",
-            "sliceLabel": "Which tasks",
-            "clear": "Clear filters",
-            "groups": {
-                "due": "Due",
-                "field": "Missing",
-                "source": "Source"
+                "google_tasks": "Google Tasks",
+                "notion": "Notion"
             },
             "all": "All",
             "today": "Today",
             "upcoming": "Upcoming",
             "done": "Done"
         },
-        "priority": "Priority {{level}}",
-        "localOnly": "In app",
-        "daysLate_one": "{{count}} day late",
-        "daysLate_other": "{{count}} days late",
-        "emptyAll": {
-            "title": "No tasks here",
-            "body": "Add one above, or change the filter."
+        "empty": {
+            "all": {
+                "title": "No open tasks",
+                "body": "Add a task, or connect an app you already keep tasks in."
+            },
+            "today": {
+                "title": "Nothing due today",
+                "body": "Tasks due today and anything late show up here."
+            },
+            "upcoming": {
+                "title": "Nothing coming up",
+                "body": "Tasks with a date after today show up here."
+            },
+            "done": {
+                "title": "Nothing completed yet",
+                "body": "Tasks you complete show up here."
+            }
+        },
+        "emptyFiltered": {
+            "title": "No tasks match",
+            "body": "Change or clear the filters to see more."
         },
         "loadFailed": {
             "title": "Could not load your tasks",
-            "body": "The API did not respond. Check that it is running, then try again."
+            "body": "The server did not respond. Try again in a moment."
+        },
+        "writeFailed": {
+            "title": "That did not save",
+            "body": "The change did not reach the server. Try again."
         },
         "swipe": {
             "snooze": "Tomorrow",
             "delete": "Delete"
-        },
-        "snoozed": {
-            "title": "Snoozed",
-            "body": "Now due {{date}}."
-        },
-        "titleLabel": "Task title",
-        "descriptionLabel": "Description (optional)",
-        "dueDateLabel": "Due date (optional)",
-        "add": "Add",
-        "adding": "Adding…",
-        "titlePlaceholder": "What needs doing?",
-        "notesPlaceholder": "More detail…",
-        "priorityLabel": "Priority"
+        }
     },
     "taskDetail": {
         "title": "Task detail",
-        "close": "Close",
-        "dragHandle": "Close task detail",
-        "sections": {
-            "details": "Details",
-            "schedule": "Schedule"
-        },
+        "close": "Close task",
+        "more": "Reminders, links and more",
+        "localEdits": "Changes you make here stay in Central. They are not sent to {{source}}, and once you change this task, later updates from {{source}} will not reach it.",
         "fields": {
             "title": "Title",
-            "description": "Description",
+            "notes": "Notes",
             "priority": "Priority",
-            "priorityOption": "P{{level}}",
-            "dueDate": "Due date",
-            "deadline": "Deadline",
-            "recurrence": "Recurrence",
-            "duration": "Duration",
-            "durationPlaceholder": "Amount",
-            "durationUnit": "Duration unit"
+            "length": "Length",
+            "lengthUnit": "Length unit",
+            "deadline": "Hard deadline"
         },
-        "recurrences": {
-            "none": "None",
-            "daily": "Daily",
-            "weekday": "Every weekday",
-            "weekly": "Weekly",
-            "monthly": "Monthly",
-            "yearly": "Yearly"
-        },
-        "durationUnits": {
-            "minute": "Minutes",
-            "day": "Days"
+        "lengthUnits": {
+            "minute": "min",
+            "day": "days"
         },
         "reminders": {
             "title": "Reminders",
@@ -146,7 +176,7 @@
             "sent": "{{when}} (sent)"
         },
         "relations": {
-            "title": "Relations",
+            "title": "Related tasks",
             "empty": "No related tasks.",
             "typeLabel": "Relation",
             "searchLabel": "Related task",
@@ -163,23 +193,6 @@
                 "related": "Related"
             }
         },
-        "fuzzy": {
-            "title": "Fuzzy deadline",
-            "typeLabel": "Horizon",
-            "cadenceLabel": "Reminder",
-            "current": "Currently {{horizon}}",
-            "currentWithReminder": "Currently {{horizon}}, reminding {{cadence}}",
-            "types": {
-                "this_week": "This week",
-                "this_month": "This month",
-                "someday": "Someday"
-            },
-            "cadences": {
-                "none": "No reminder",
-                "daily": "Daily",
-                "weekly": "Weekly"
-            }
-        },
         "locations": {
             "title": "Locations",
             "empty": "No locations.",
@@ -190,54 +203,51 @@
             "removeLabel": "Remove the location {{name}}"
         },
         "actions": {
+            "complete": "Complete",
+            "reopen": "Reopen",
+            "moveToToday": "Move to today",
             "saving": "Saving…",
             "delete": "Delete",
-            "deleting": "Deleting…",
             "confirmDelete": "Confirm delete",
-            "confirmHint": "Press delete again to remove this task permanently."
-        },
-        "saved": {
-            "title": "Saved",
-            "body": "Your changes are on the server."
+            "confirmHint": "This cannot be undone."
         },
         "saveFailed": {
             "title": "Not saved",
             "body": "Your changes did not reach the server. Try again."
         },
-        "deleteFailed": {
-            "body": "The task was not deleted. Try again."
+        "loadFailed": {
+            "title": "Could not open this task",
+            "body": "It may have been deleted."
         }
     },
     "timeline": {
-        "title": "Timeline"
-    },
-    "calendar": {
-        "title": "Calendar",
-        "today": "Today",
-        "previous": "Previous",
-        "next": "Next",
-        "rangeLabel": "Range",
-        "ranges": {
-            "month": "Month",
-            "week": "Week",
-            "threeDay": "3 days",
-            "day": "Day"
+        "summary": "Next {{count}} weeks",
+        "task": "Task",
+        "repeats": "repeats",
+        "empty": {
+            "title": "Nothing on the timeline",
+            "body": "Tasks with a date or a window show up here."
         },
-        "more": "+{{count}} more",
-        "dayLabel_one": "{{date}}, {{count}} task",
-        "dayLabel_other": "{{date}}, {{count}} tasks",
-        "emptyDay": "Nothing due"
+        "beyond_one": "{{count}} task is due after these weeks.",
+        "beyond_other": "{{count}} tasks are due after these weeks.",
+        "undated_one": "{{count}} task has no date or is set to someday, so it is not shown.",
+        "undated_other": "{{count}} tasks have no date or are set to someday, so they are not shown.",
+        "legend": {
+            "window": "Any day in this window",
+            "date": "Due date",
+            "repeat": "Repeats"
+        }
     },
     "palette": {
-        "label": "Command palette",
-        "placeholder": "Jump to a view or run a command",
+        "label": "Search and commands",
+        "placeholder": "Search tasks or run a command",
         "noMatch": "Nothing matches.",
-        "open": "Open the command palette",
+        "open": "Search and commands",
         "groups": {
             "jump": "Jump to",
             "views": "Views",
             "task": "Tasks",
-            "acct": "Accounts",
+            "acct": "Settings",
             "do": "Actions",
             "ask": "Ask"
         },
@@ -245,16 +255,13 @@
             "move": "move",
             "run": "run",
             "close": "close",
-            "prefixes": "> actions · # views · @ accounts"
+            "prefixes": "> actions, # views, @ settings"
         },
         "commands": {
-            "tasks": "Tasks",
-            "calendar": "Calendar",
-            "timeline": "Timeline",
-            "connectors": "Connected apps",
-            "profile": "Profile",
-            "notificationPrefs": "Notification preferences",
-            "authorizedApps": "Authorised apps",
+            "connectors": "Connections",
+            "profile": "Account and data",
+            "notificationPrefs": "Notification settings",
+            "authorizedApps": "Assistants and apps",
             "lightMode": "Switch to light mode",
             "darkMode": "Switch to dark mode",
             "densityCompact": "Density: compact",
@@ -283,15 +290,22 @@
                 "secondMeta": "17:00",
                 "third": "Call the dentist back",
                 "thirdMeta": "18:30"
-            }
-        }
+            },
+            "description": "How Central looks on this device."
+        },
+        "nav": {
+            "connections": "Connections",
+            "notifications": "Notifications",
+            "apps": "Assistants and apps",
+            "appearance": "Appearance",
+            "account": "Account and data"
+        },
+        "back": "Back to settings"
     },
     "authorizedApps": {
         "logoAlt": "Logo declared by {{name}}",
         "verified": "Verified",
         "unverified": "Unverified",
-        "verifiedTitle": "We've confirmed this app's identity.",
-        "unverifiedTitle": "We haven't confirmed this app's identity. Revoke the app if you do not recognise it.",
         "declared": {
             "unverifiedLabel": "The app supplied these details itself.",
             "website": "Website",
@@ -299,34 +313,67 @@
             "privacy": "Privacy",
             "contact": "Contact",
             "softwareId": "Software ID"
-        }
+        },
+        "unverifiedHint": "We have not confirmed who publishes this app. Revoke it if you do not recognise it.",
+        "since": "Approved {{date}}",
+        "revoke": "Revoke",
+        "revokeApp": "Revoke {{name}}",
+        "confirm": "Revoke access",
+        "revoking": "Revoking…",
+        "confirmBody": "{{name}} will lose access to your account."
     },
     "notifications": {
-        "connect": "Connect →",
         "panel": {
             "title": "Notifications",
             "unreadCount_one": "{{count}} unread",
             "unreadCount_other": "{{count}} unread",
             "markAllRead": "Mark all read",
             "close": "Close notifications",
-            "empty": "No notifications"
+            "empty": "No notifications",
+            "openWithUnread_one": "Notifications, {{count}} unread",
+            "openWithUnread_other": "Notifications, {{count}} unread"
         },
-        "saveFailed": {
-            "title": "Not saved",
-            "body": "Your preferences did not reach the server. Try again."
+        "title": "Notifications",
+        "description": "Choose what Central tells you about, and where.",
+        "loadFailed": "Could not load your preferences",
+        "typeHeading": "Tell me about",
+        "channels": {
+            "inApp": "In Central",
+            "discord": "Discord"
+        },
+        "toggle": "{{type}}, {{channel}}",
+        "discordHint": "Want these in Discord?",
+        "connectDiscord": "Connect Discord",
+        "types": {
+            "reminder": {
+                "title": "Reminders",
+                "body": "The ones you set on a task."
+            },
+            "upcomingDeadline": {
+                "title": "Upcoming deadlines",
+                "body": "Tasks that are due soon."
+            },
+            "dailySummary": {
+                "title": "Daily summary",
+                "body": "What is due today."
+            },
+            "connectorReconnect": {
+                "title": "Lost connections",
+                "body": "An account needs you to sign in again."
+            }
         }
     },
     "oauth": {
         "consent": {
             "requestingAccess": "{{app}} is requesting access",
             "requestingAccessUnnamed": "An app is requesting access",
-            "title": "Authorise CTM",
+            "title": "Allow access to Central",
             "signedInAs": "Signed in as {{email}}",
-            "permissions": "Permissions requested",
-            "required": "{{scope}} · Required",
-            "submit": "Authorise →",
-            "submitting": "Authorising…",
-            "redirectNote": "You'll be redirected back to the requesting app after authorising.",
+            "permissions": "It will be able to",
+            "required": "Always included",
+            "submit": "Allow access",
+            "submitting": "Allowing…",
+            "redirectNote": "You will go back to the app afterwards.",
             "sessionExpired": "Session expired. Please refresh and try again.",
             "failed": "Something went wrong. Please try again.",
             "unverified": {
@@ -354,6 +401,247 @@
                 "notification-config": "Notification Config",
                 "profile": "Profile"
             }
+        }
+    },
+    "units": {
+        "days": "{{count}}d",
+        "hours": "{{count}}h",
+        "minutes": "{{count}}m"
+    },
+    "day": {
+        "previous": "Previous day",
+        "next": "Next day",
+        "schedule": "Schedule",
+        "unscheduled": "Unscheduled",
+        "unscheduledHint": "Drag a task onto the day, or select it and pick a free slot.",
+        "nothingUnscheduled": "Everything has a time.",
+        "summary_one": "{{count}} task scheduled, {{planned}} planned, {{free}} free",
+        "summary_other": "{{count}} tasks scheduled, {{planned}} planned, {{free}} free",
+        "groups": {
+            "late": "Late",
+            "today": "Due this day",
+            "closesThisWeek": "Any day this week",
+            "closesLater": "Any day this month",
+            "later": "On other days",
+            "none": "No date",
+            "someday": "Someday"
+        },
+        "span": "{{from}} to {{to}}",
+        "free": "{{length}} free",
+        "scheduleAt": "Schedule at {{time}}",
+        "scheduled": "Scheduled for {{time}}",
+        "unscheduledCount": "{{count}} unscheduled",
+        "lateCount": "{{count}} late",
+        "show": "Show",
+        "closeUnscheduled": "Close unscheduled tasks"
+    },
+    "week": {
+        "previous": "Previous week",
+        "next": "Next week",
+        "summary": "{{planned}} on a day, {{flexible}} flexible",
+        "windowsTitle": "Any day in this window",
+        "windowsHint": "Drag one onto a day to give it a date.",
+        "until": "until {{date}}",
+        "today": "{{day}}, today",
+        "nothingDue": "Nothing due",
+        "taskCount_one": "{{count}} task",
+        "taskCount_other": "{{count}} tasks",
+        "noTime": "No time",
+        "moved": "Moved to {{day}}"
+    },
+    "timing": {
+        "label": "When",
+        "modes": {
+            "date": "On a date",
+            "window": "In a window",
+            "someday": "Someday"
+        },
+        "date": "Date",
+        "time": "Time (optional)",
+        "repeat": "Repeat",
+        "repeats": {
+            "none": "Does not repeat",
+            "daily": "Every day",
+            "weekday": "Every weekday",
+            "weekly": "Every week",
+            "monthly": "Every month",
+            "yearly": "Every year",
+            "custom": "Custom, from the source"
+        },
+        "window": "Do it by",
+        "windows": {
+            "this_week": "This week",
+            "this_month": "This month"
+        },
+        "nudge": "Remind me",
+        "nudges": {
+            "none": "Never",
+            "daily": "Every day",
+            "weekly": "Every week"
+        }
+    },
+    "errors": {
+        "generic": "Something went wrong",
+        "tryAgain": "Try again in a moment.",
+        "notSaved": "Not saved",
+        "rateLimited": {
+            "title": "Too many requests",
+            "retryIn": "Try again in {{seconds}}s.",
+            "retryShortly": "Try again shortly."
+        }
+    },
+    "connections": {
+        "intro": "Central checks each account once a night.",
+        "tasksFrom": "Tasks from",
+        "messagesTo": "Messages to",
+        "connect": "Connect",
+        "connectSource": "Connect {{source}}",
+        "another": "Another {{source}} account",
+        "openTasks_one": "{{count}} open task",
+        "openTasks_other": "{{count}} open tasks",
+        "connected": "{{source}} connected",
+        "loadFailed": "Could not load your connections",
+        "none": {
+            "title": "No sources available",
+            "body": "No integrations are set up on this server."
+        },
+        "lastChecked": "Last checked {{when}}",
+        "neverChecked": "Not checked yet",
+        "messagesHint": "Central can send your notifications to {{source}}.",
+        "test": "Send a test message",
+        "testSent": "Test sent to {{source}}",
+        "reconnect": {
+            "title": "{{source}} needs reconnecting",
+            "body": "New changes will not arrive until you sign in again.",
+            "action": "Reconnect"
+        },
+        "sync": {
+            "now": "Check now",
+            "cancel": "Cancel",
+            "fetching": "Fetching tasks…",
+            "saving": "Saving tasks…",
+            "failed": "Sync failed.",
+            "done_one": "{{count}} task synced",
+            "done_other": "{{count}} tasks synced",
+            "skipped_one": "{{count}} task you changed in Central was left alone",
+            "skipped_other": "{{count}} tasks you changed in Central were left alone",
+            "overLimit_one": "Task limit reached: {{count}} task not imported",
+            "overLimit_other": "Task limit reached: {{count}} tasks not imported"
+        },
+        "disconnect": {
+            "action": "Disconnect",
+            "confirm": "Confirm disconnect",
+            "confirmTasks": "Tasks already in Central stay. New changes from {{source}} stop arriving.",
+            "confirmMessages": "Central will stop sending messages to {{source}}.",
+            "done": "Account disconnected"
+        },
+        "notion": {
+            "question": "Which database holds your tasks?",
+            "empty": "No databases found. Share one with Central in Notion first.",
+            "checkAgain": "Check again",
+            "loadFailed": "Could not load your databases",
+            "use": "Use this database"
+        }
+    },
+    "apps": {
+        "title": "Assistants and apps",
+        "description": "Let Claude or another assistant read and manage your tasks. Each one asks for your approval first.",
+        "withAccess": "Apps with access",
+        "none": "No apps have access.",
+        "loadFailed": "Could not load your apps",
+        "connectTitle": "Connect an assistant",
+        "steps": {
+            "claude": "Copies the address and opens Claude's settings. Add a custom connector and paste it.",
+            "claude-code": "Copies a command. Run it in Terminal, then type /mcp to sign in.",
+            "cursor": "Opens Cursor, where you can confirm the connection and sign in.",
+            "vscode": "Opens VS Code, where you can confirm the connection and sign in.",
+            "chatgpt": "Copies the address and opens ChatGPT's settings. Add a connector and paste it."
+        },
+        "connect": "Connect",
+        "connectName": "Connect {{name}}",
+        "copyCommand": "Copy command",
+        "other": "Another assistant",
+        "otherStep": "Paste this address into your assistant's MCP settings.",
+        "copyAddress": "Copy address",
+        "addressCopied": "Address copied. Paste it in {{name}}'s settings.",
+        "commandCopied": "Command copied. Run it in Terminal, then type /mcp to sign in."
+    },
+    "auth": {
+        "name": "Name",
+        "email": "Email",
+        "password": "Password",
+        "confirmPassword": "Confirm password",
+        "signIn": {
+            "title": "Sign in",
+            "action": "Sign in",
+            "pending": "Signing in…",
+            "failed": "That email and password do not match.",
+            "noAccount": "New here?",
+            "link": "Sign in"
+        },
+        "register": {
+            "title": "Create your account",
+            "description": "Then connect the apps your tasks are in.",
+            "action": "Create account",
+            "pending": "Creating account…",
+            "mismatch": "The passwords do not match.",
+            "failed": "Could not create the account. The email may already be in use.",
+            "haveAccount": "Already have an account?",
+            "link": "Create an account"
+        }
+    },
+    "notFound": {
+        "title": "Page not found",
+        "body": "The link may be old, or the address mistyped.",
+        "back": "Go back"
+    },
+    "crash": {
+        "page": "Reload the page, or go back to your tasks.",
+        "section": "This part of the page stopped working.",
+        "reload": "Reload",
+        "details": "Error details"
+    },
+    "account": {
+        "title": "Account and data",
+        "saved": "Account updated",
+        "currentPassword": "Current password",
+        "newPassword": "New password",
+        "passwordHint": "Leave both password fields empty to keep the one you have.",
+        "signOut": {
+            "title": "Sign out",
+            "action": "Sign out"
+        },
+        "delete": {
+            "title": "Delete account",
+            "body": "This permanently deletes your account and everything in it. It cannot be undone.",
+            "action": "Delete account",
+            "typeEmail": "Type your email to confirm",
+            "confirm": "Delete permanently",
+            "pending": "Deleting…"
+        }
+    },
+    "data": {
+        "export": {
+            "title": "Export your data",
+            "body": "Your tasks, notifications and profile, as JSON.",
+            "action": "Export data",
+            "pending": "Exporting…",
+            "done_one": "Downloaded {{count}} file.",
+            "done_other": "Downloaded {{count}} files."
+        },
+        "import": {
+            "title": "Import tasks",
+            "body": "Bring tasks back from an export.",
+            "files": "Export files",
+            "conflict": "If a task already exists",
+            "ignore": "Keep the one in Central",
+            "replace": "Replace it",
+            "action": "Import",
+            "pending": "Importing…",
+            "done_one": "Imported {{count}} task.",
+            "done_other": "Imported {{count}} tasks.",
+            "skipped_one": "Skipped {{count}} task.",
+            "skipped_other": "Skipped {{count}} tasks."
         }
     }
 }

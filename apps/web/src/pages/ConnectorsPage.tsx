@@ -1,301 +1,254 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { io, type Socket } from 'socket.io-client';
+import { useTranslation } from 'react-i18next';
+import { Banner, Button, EmptyState, Sheet, Skeleton } from '@ctm/ui';
 import { ConnectorType } from '@ctm/api-client';
-import type { ConnectorStatusDto, ConnectorHealthDto, TaskSyncJobDto } from '@ctm/api-client';
-import { Banner } from '@ctm/ui';
 import { getErrorMessage } from '../api/error-message.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { ConnectionDetail } from '../components/sources/ConnectionDetail.js';
+import { ConnectionList } from '../components/sources/ConnectionList.js';
+import { NARROW_QUERY, useMediaQuery } from '../hooks/useMediaQuery.js';
+import { useOpenTasks } from '../hooks/useOpenTasks.js';
+import { useSyncJobs } from '../hooks/useSyncJobs.js';
+import { problemOf } from '../lib/connection-status.js';
+import { getSourceLabel } from '../lib/source-labels.js';
 import { useToast } from '../toast/ToastContext.js';
-import { SourceCard } from '../components/sources/SourceCard.js';
-import { NotionSetupModal } from '../components/sources/NotionSetupModal.js';
-import { McpConnectorCard } from '../components/sources/McpConnectorCard.js';
 
-/** Settings sub-page: connected task sources. */
+/** Settings: the accounts tasks come from and the channels messages go to. */
 export function ConnectorsPage(): React.JSX.Element {
-    const qc = useQueryClient();
+    const { t } = useTranslation();
     const { api } = useAuth();
     const { showToast } = useToast();
-    const [searchParams, setSearchParams] = useSearchParams();
-    const [banner, setBanner] = useState<string | null>(null);
-    const [syncJobs, setSyncJobs] = useState<Map<string, TaskSyncJobDto>>(new Map());
-    const socketRef = useRef<Socket | null>(null);
+    const queryClient = useQueryClient();
+    const narrow = useMediaQuery(NARROW_QUERY);
+    const headingId = useId();
+    const { jobs, track } = useSyncJobs();
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    const redirect = useOAuthResult();
+    const { data: tasks = [] } = useOpenTasks();
 
-    const {
-        data: connectors = [],
-        isLoading,
-        isError,
-        error,
-    } = useQuery({
-        queryKey: ['connectors'],
-        queryFn: () => api.listConnectors(),
-    });
-
-    const { data: appConfig } = useQuery({
-        queryKey: ['app-config'],
-        queryFn: () => api.getAppConfig(),
-        staleTime: Infinity,
-    });
-
-    const { data: healthResults = [], isLoading: isHealthLoading } = useQuery({
+    const connectorsQuery = useQuery({ queryKey: ['connectors'], queryFn: () => api.listConnectors() });
+    const connectors = connectorsQuery.data ?? [];
+    const { data: health = [] } = useQuery({
         queryKey: ['connectors', 'health'],
         queryFn: () => api.getConnectorHealth(),
-        enabled: connectors.some((c) => c.accounts.length > 0),
+        enabled: connectors.some((connector) => connector.accounts.length > 0),
     });
 
-    const healthByConnection = new Map<string, ConnectorHealthDto>(
-        healthResults.map((h: ConnectorHealthDto) => [h.connectionId, h]),
+    const refresh = (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['connectors'] });
+    const onError = (error: Error): void => setFailure(getErrorMessage(error, t('errors.tryAgain')));
+    const onMutate = (): void => setFailure(null);
+
+    const connect = useMutation({
+        mutationFn: async (source: string) => {
+            window.location.href = await api.getConnectorAuthUrl({ source });
+        },
+        onMutate,
+        onError,
+    });
+    const disconnect = useMutation({
+        mutationFn: (connectionId: string) => api.disconnectConnector({ connectionId }),
+        onMutate,
+        onError,
+        onSuccess: async () => {
+            setSelectedId(null);
+            showToast({ title: t('connections.disconnect.done') });
+            await refresh();
+        },
+    });
+    const sync = useMutation({
+        mutationFn: (connectionId: string) => api.syncConnector({ connectionId }),
+        onMutate,
+        onError,
+        onSuccess: track,
+    });
+    const cancelSync = useMutation({
+        mutationFn: (params: { connectionId: string; jobId: string }) => api.cancelSyncJob(params),
+        onMutate,
+        onError,
+    });
+    const test = useMutation({
+        mutationFn: (source: string) => api.testNotificationChannel({ channel: source }),
+        onMutate,
+        onError,
+        onSuccess: (_result, source) =>
+            showToast({ title: t('connections.testSent', { source: getSourceLabel(source) }) }),
+    });
+
+    const entries = connectors.flatMap((connector) => connector.accounts.map((account) => ({ connector, account })));
+
+    // The provider sends people back knowing only which source they connected, so the account that
+    // still needs a database is found once the list has loaded.
+    const awaitingSetup = entries.find(
+        ({ connector, account }) => connector.source === redirect.setupSource && account.setupRequired,
+    )?.account.connectionId;
+
+    useEffect(() => {
+        if (awaitingSetup) setSelectedId(awaitingSetup);
+    }, [awaitingSetup]);
+
+    const selected = entries.find(({ account }) => account.connectionId === selectedId);
+    const message = failure ?? redirect.error;
+    const close = (): void => setSelectedId(null);
+
+    const detail = selected && (
+        <ConnectionDetail
+            key={selected.account.connectionId}
+            connector={selected.connector}
+            account={selected.account}
+            problem={problemOf({ account: selected.account, health })}
+            job={jobs.get(selected.account.connectionId)}
+            busy={connect.isPending || disconnect.isPending || sync.isPending || cancelSync.isPending || test.isPending}
+            headingId={headingId}
+            onClose={close}
+            onReconnect={() => connect.mutate(selected.connector.source)}
+            onSync={() => sync.mutate(selected.account.connectionId)}
+            onCancelSync={(jobId) => cancelSync.mutate({ connectionId: selected.account.connectionId, jobId })}
+            onTest={() => test.mutate(selected.connector.source)}
+            onDisconnect={() => disconnect.mutate(selected.account.connectionId)}
+            onSetUp={() => {
+                showToast({ title: t('connections.connected', { source: getSourceLabel(selected.connector.source) }) });
+                void refresh();
+            }}
+        />
     );
 
-    // WebSocket connection — opens once, cleans up on unmount. `api` is stable across
-    // renders (memoised in AuthProvider), so this effect does not tear down and
-    // reconnect the socket on every render.
-    useEffect(() => {
-        // No URI argument — socket.io derives the namespace from a URI's pathname, and
-        // `io(config.apiUrl)` (`/api`) would ask for namespace `/api`, which does not
-        // exist (`SyncGateway` is on the default `/`). Omitting the URI connects to the
-        // current origin's default namespace; `path` still routes the handshake through
-        // the proxy.
-        const socket = io({
-            path: '/api/socket.io',
-            auth: { token: api.getAccessToken() },
-            transports: ['websocket'],
-        });
-
-        socket.on('sync:progress', (job: TaskSyncJobDto) => {
-            setSyncJobs((prev) => new Map(prev).set(job.connectionId, job));
-
-            if (job.status === 'done') {
-                void qc.invalidateQueries({ queryKey: ['tasks'] });
-                void qc.invalidateQueries({ queryKey: ['connectors'] });
-            }
-        });
-
-        socketRef.current = socket;
-
-        return () => {
-            socket.disconnect();
-        };
-    }, [api]);
-
-    const connectMutation = useMutation({
-        mutationFn: async (source: string) => {
-            const url = await api.getConnectorAuthUrl({ source });
-            window.location.href = url;
-        },
-    });
-
-    const disconnectMutation = useMutation({
-        mutationFn: (connectionId: string) => api.disconnectConnector({ connectionId }),
-        onSuccess: (_data, connectionId) => {
-            qc.setQueryData<ConnectorStatusDto[]>(['connectors'], (prev = []) =>
-                prev.map((c) => ({ ...c, accounts: c.accounts.filter((a) => a.connectionId !== connectionId) })),
-            );
-        },
-    });
-
-    const syncMutation = useMutation({
-        mutationFn: (connectionId: string) => api.syncConnector({ connectionId }),
-        onSuccess: (job) => {
-            setSyncJobs((prev) => new Map(prev).set(job.connectionId, job));
-        },
-    });
-
-    const cancelSyncMutation = useMutation({
-        mutationFn: ({ connectionId, jobId }: { connectionId: string; jobId: string }) =>
-            api.cancelSyncJob({ connectionId, jobId }),
-        onError: (err) => {
-            setBanner(getErrorMessage(err, 'Failed to cancel sync.'));
-        },
-    });
-
-    const testChannelMutation = useMutation({
-        mutationFn: (source: string) => api.testNotificationChannel({ channel: source }),
-        onSuccess: (_data, source) => {
-            showToast({ title: 'Test notification sent', description: `Sent via ${source}.` });
-        },
-        onError: (err) => {
-            setBanner(getErrorMessage(err, 'Failed to send test notification.'));
-        },
-    });
-
-    const [setupConnectionId, setSetupConnectionId] = useState<string | null>(null);
-    const [pendingSetupSource, setPendingSetupSource] = useState<string | null>(null);
-
-    // Post-OAuth redirect only names the source; resolve the connection needing setup once connectors load.
-    useEffect(() => {
-        if (!pendingSetupSource) return;
-
-        const connector = connectors.find((c) => c.source === pendingSetupSource);
-        const account = connector?.accounts.find((a) => a.setupRequired);
-
-        if (account) {
-            setSetupConnectionId(account.connectionId);
-            setPendingSetupSource(null);
-        }
-    }, [pendingSetupSource, connectors]);
-
-    useEffect(() => {
-        const connected = searchParams.get('connected');
-        const setup = searchParams.get('setup');
-        const errorParam = searchParams.get('error');
-
-        if (connected && setup === 'required') {
-            setPendingSetupSource(connected);
-            setSearchParams({}, { replace: true });
-        } else if (connected) {
-            showToast({ title: 'Connected', description: `${connected} connected successfully.` });
-            setSearchParams({}, { replace: true });
-        } else if (errorParam) {
-            setBanner(errorParam);
-            setSearchParams({}, { replace: true });
-        }
-    }, []);
-
-    const isPending =
-        connectMutation.isPending ||
-        disconnectMutation.isPending ||
-        syncMutation.isPending ||
-        cancelSyncMutation.isPending ||
-        testChannelMutation.isPending;
+    const listProps = {
+        health,
+        selectedId,
+        onSelect: setSelectedId,
+        onConnect: (source: string) => connect.mutate(source),
+        connecting: connect.isPending,
+    };
+    const taskSources = connectors.filter((connector) => connector.connectorType === ConnectorType.TaskSync);
+    const channels = connectors.filter((connector) => connector.connectorType === ConnectorType.Notification);
 
     return (
-        <div className="p-4 md:p-6 max-w-2xl">
-            <div className="mb-6">
-                <h1 className="text-2xl font-semibold tracking-tight text-fg">
-                    Task Connectors
-                </h1>
-                <p className="text-muted font-medium text-sm mt-1">
-                    Connect external task managers to sync your tasks here.
-                </p>
-            </div>
+        <div className="flex min-h-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col gap-7 px-1 py-5 md:overflow-y-auto md:px-3">
+                <p className="max-w-[60ch] px-3 text-sm text-muted">{t('connections.intro')}</p>
 
-            {banner && (
-                <div className="mb-4">
-                    <Banner
-                        tone="warn"
-                        title="Something went wrong"
-                        body={banner}
-                        action={
-                            <button
-                                onClick={() => setBanner(null)}
-                                className="self-start text-xs font-medium opacity-60 hover:opacity-100"
-                            >
-                                Dismiss
-                            </button>
-                        }
-                    />
-                </div>
-            )}
-
-            {isLoading && (
-                <p className="font-medium text-muted uppercase text-sm tracking-wide">
-                    Loading…
-                </p>
-            )}
-
-            {isError && (
-                <div className="border border-warn bg-warn-bg p-3 rounded-ctm">
-                    <p className="text-warn font-medium text-sm">
-                        {getErrorMessage(error, 'Failed to load sources. Is the API running?')}
-                    </p>
-                </div>
-            )}
-
-            {!isLoading &&
-                !isError &&
-                connectors.filter((c) => c.connectorType === ConnectorType.TaskSync).length === 0 && (
-                    <div className="bg-accent border border-line p-6 text-center rounded-ctm">
-                        <p className="font-semibold text-fg text-lg">No Sources Available.</p>
-                        <p className="font-medium text-muted text-sm mt-1">
-                            No integrations are configured on this server.
-                        </p>
-                    </div>
-                )}
-
-            {!isLoading &&
-                !isError &&
-                connectors.filter((c) => c.connectorType === ConnectorType.TaskSync).length > 0 && (
-                    <div className="flex flex-col gap-3">
-                        {connectors
-                            .filter((c) => c.connectorType === ConnectorType.TaskSync)
-                            .map((connector) => (
-                                <SourceCard
-                                    key={connector.source}
-                                    connector={connector}
-                                    onConnect={(source) => connectMutation.mutate(source)}
-                                    onDisconnect={(connectionId) => disconnectMutation.mutate(connectionId)}
-                                    onSync={(connectionId) => syncMutation.mutate(connectionId)}
-                                    onCancelSync={(connectionId, jobId) =>
-                                        cancelSyncMutation.mutate({ connectionId, jobId })
-                                    }
-                                    onConfigure={(connectionId) => setSetupConnectionId(connectionId)}
-                                    syncJobs={syncJobs}
-                                    isPending={isPending}
-                                    healthByConnection={healthByConnection}
-                                    isHealthLoading={isHealthLoading}
-                                />
-                            ))}
-                    </div>
-                )}
-
-            <div className="mt-8 mb-6">
-                <h2 className="text-lg font-semibold tracking-tight text-fg">
-                    Notification Connectors
-                </h2>
-                <p className="text-muted font-medium text-sm mt-1">
-                    Connect notification channels to receive alerts outside the app.
-                </p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-                {connectors
-                    .filter((c) => c.connectorType === ConnectorType.Notification)
-                    .map((connector) => (
-                        <SourceCard
-                            key={connector.source}
-                            connector={connector}
-                            onConnect={(source) => connectMutation.mutate(source)}
-                            onDisconnect={(connectionId) => disconnectMutation.mutate(connectionId)}
-                            onSync={(connectionId) => syncMutation.mutate(connectionId)}
-                            onCancelSync={(connectionId, jobId) =>
-                                cancelSyncMutation.mutate({ connectionId, jobId })
+                {message && (
+                    <div className="px-3">
+                        <Banner
+                            tone="warn"
+                            title={t('errors.generic')}
+                            body={message}
+                            action={
+                                <Button
+                                    variant="secondary"
+                                    className="mt-1.5 self-start"
+                                    onClick={() => {
+                                        setFailure(null);
+                                        redirect.dismissError();
+                                    }}
+                                >
+                                    {t('common.dismiss')}
+                                </Button>
                             }
-                            onTest={(source) => testChannelMutation.mutate(source)}
-                            syncJobs={syncJobs}
-                            isPending={isPending}
                         />
-                    ))}
+                    </div>
+                )}
+
+                {connectorsQuery.isPending && (
+                    <div className="px-3">
+                        <Skeleton rows={4} />
+                    </div>
+                )}
+
+                {connectorsQuery.isError && (
+                    <div className="px-3">
+                        <Banner
+                            tone="warn"
+                            title={t('connections.loadFailed')}
+                            body={getErrorMessage(connectorsQuery.error, t('errors.tryAgain'))}
+                            action={
+                                <Button
+                                    variant="secondary"
+                                    className="mt-1.5 self-start"
+                                    onClick={() => void connectorsQuery.refetch()}
+                                >
+                                    {t('common.retry')}
+                                </Button>
+                            }
+                        />
+                    </div>
+                )}
+
+                {connectorsQuery.isSuccess && taskSources.length === 0 && (
+                    <div className="px-3">
+                        <EmptyState title={t('connections.none.title')} body={t('connections.none.body')} />
+                    </div>
+                )}
+
+                {taskSources.length > 0 && (
+                    <ConnectionList
+                        {...listProps}
+                        title={t('connections.tasksFrom')}
+                        connectors={taskSources}
+                        tasks={tasks}
+                    />
+                )}
+                {channels.length > 0 && (
+                    <ConnectionList {...listProps} title={t('connections.messagesTo')} connectors={channels} />
+                )}
             </div>
 
-            <div className="mt-8 mb-6">
-                <h2 className="text-lg font-semibold tracking-tight text-fg">
-                    Data Connectors
-                </h2>
-                <p className="text-muted font-medium text-sm mt-1">
-                    Let AI clients read and manage your tasks over MCP.
-                </p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-                {appConfig && <McpConnectorCard mcpUrl={appConfig.mcpUrl} />}
-            </div>
-
-            {setupConnectionId && (
-                <NotionSetupModal
-                    connectionId={setupConnectionId}
-                    onComplete={() => {
-                        showToast({ title: 'Connected', description: 'Account connected successfully.' });
-                        setSetupConnectionId(null);
-                        void qc.invalidateQueries({ queryKey: ['connectors'] });
-                    }}
-                    onClose={() => {
-                        setBanner('Setup cancelled. Notion was not fully configured.');
-                        setSetupConnectionId(null);
-                    }}
-                />
+            {narrow ? (
+                <Sheet
+                    open={detail !== undefined}
+                    onClose={close}
+                    labelledBy={headingId}
+                    dragHandleLabel={t('common.close')}
+                >
+                    {detail}
+                </Sheet>
+            ) : (
+                detail && (
+                    <aside
+                        aria-labelledby={headingId}
+                        className="flex w-[400px] shrink-0 flex-col border-l border-hair"
+                    >
+                        {detail}
+                    </aside>
+                )
             )}
         </div>
     );
+}
+
+type OAuthResult = {
+    /** The source just connected that still needs setting up. */
+    setupSource: string | null;
+    error: string | null;
+    dismissError: () => void;
+};
+
+/** Reads what the provider's redirect said, once, then clears it so a reload does not repeat it. */
+function useOAuthResult(): OAuthResult {
+    const { t } = useTranslation();
+    const { showToast } = useToast();
+    const [params, setParams] = useSearchParams();
+    const [setupSource] = useState(() => (params.get('setup') === 'required' ? params.get('connected') : null));
+    const [error, setError] = useState(() => params.get('error'));
+
+    useEffect(() => {
+        const connected = params.get('connected');
+
+        if (!connected && !params.has('error')) return;
+
+        if (connected && params.get('setup') !== 'required') {
+            showToast({
+                title: t('connections.connected', { source: getSourceLabel(connected) }),
+                dedupeKey: 'connected',
+            });
+        }
+
+        setParams({}, { replace: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    return { setupSource, error, dismissError: () => setError(null) };
 }

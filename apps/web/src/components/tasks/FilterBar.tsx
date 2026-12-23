@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { Button, FilterMenu, SegmentedControl, type FilterGroup } from '@ctm/ui';
+import { FilterMenu, Icon, SegmentedControl, type FilterGroup } from '@ctm/ui';
 import type { TaskFilter } from '@ctm/api-client';
 import { DUE_CONDITIONS, FIELD_CONDITIONS, hasCondition, type Condition } from '../../lib/task-conditions.js';
 
-const BASE_FILTERS: TaskFilter[] = ['all', 'today', 'upcoming', 'done'];
+/** The slices of the list, in the order they are offered. */
+export const TASK_FILTERS = ['all', 'today', 'upcoming', 'done'] as const satisfies TaskFilter[];
 
 /** Sources get an option only when the app has a name for them. */
-const KNOWN_SOURCES = ['local', 'todoist', 'google'] as const;
+const KNOWN_SOURCES = ['local', 'todoist', 'google_tasks', 'notion'] as const;
 
 export type FilterBarProps = {
     filter: TaskFilter;
@@ -16,10 +17,11 @@ export type FilterBarProps = {
     onClearConditions: () => void;
     /** Sources present in the loaded tasks, so the menu never offers an empty filter. */
     sources: string[];
-    onNewTask: () => void;
+    text: string;
+    onTextChange: (text: string) => void;
 };
 
-/** The control row above the list: which slice, how to narrow it, and the way to add one. */
+/** The control row above the list: which slice, and how to narrow it. */
 export function FilterBar({
     filter,
     onFilterChange,
@@ -27,7 +29,8 @@ export function FilterBar({
     onToggleCondition,
     onClearConditions,
     sources,
-    onNewTask,
+    text,
+    onTextChange,
 }: FilterBarProps): React.JSX.Element {
     const { t } = useTranslation();
 
@@ -64,15 +67,15 @@ export function FilterBar({
     ].filter((group) => group.options.length > 0);
 
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-hair px-4 py-2.5 md:px-5">
             <SegmentedControl
                 label={t('tasks.filters.sliceLabel')}
                 value={filter}
                 onChange={onFilterChange}
-                options={BASE_FILTERS.map((value) => ({ value, label: t(`tasks.filters.${value}`) }))}
+                options={TASK_FILTERS.map((value) => ({ value, label: t(`tasks.filters.${value}`) }))}
             />
 
-            <div className="ml-1">
+            <div>
                 <FilterMenu
                     label={t('tasks.filters.menuLabel')}
                     clearLabel={t('tasks.filters.clear')}
@@ -86,9 +89,17 @@ export function FilterBar({
                 />
             </div>
 
-            <Button onClick={onNewTask} className="ml-auto h-11 py-0 text-xs md:h-8">
-                {t('tasks.newTask')}
-            </Button>
+            <label className="flex h-11 min-w-0 flex-1 basis-40 items-center gap-2 rounded-ctm border border-line px-2.5 text-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent md:ml-auto md:h-[34px] md:max-w-64">
+                <Icon name="search" size={14} />
+                <span className="sr-only">{t('tasks.filters.text')}</span>
+                <input
+                    type="search"
+                    value={text}
+                    onChange={(event) => onTextChange(event.target.value)}
+                    placeholder={t('tasks.filters.text')}
+                    className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-muted focus:outline-none"
+                />
+            </label>
         </div>
     );
 }

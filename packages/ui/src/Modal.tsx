@@ -7,6 +7,8 @@ type ModalProps = {
     open: boolean;
     onClose: () => void;
     title?: string;
+    /** Accessible name for the close control. */
+    closeLabel?: string;
     children: React.ReactNode;
     /** Tailwind max-width class applied on desktop. Defaults to `md:max-w-md`. */
     widthClassName?: string;
@@ -23,6 +25,7 @@ export function Modal({
     open,
     onClose,
     title,
+    closeLabel = 'Close',
     children,
     widthClassName = 'md:max-w-md',
 }: ModalProps): React.JSX.Element | null {
@@ -63,7 +66,7 @@ export function Modal({
                 className={clsx(
                     'relative z-10 w-full',
                     widthClassName,
-                    'border border-line bg-panel text-fg md:rounded-ctm md:shadow-overlay',
+                    'border border-line bg-raised text-fg md:rounded-ctm md:shadow-overlay',
                     'p-6',
                     leaving
                         ? [
@@ -77,6 +80,7 @@ export function Modal({
                 )}
                 role="dialog"
                 aria-modal="true"
+                aria-label={title}
             >
                 {title && (
                     <div className="flex items-center justify-between mb-4">
@@ -85,7 +89,7 @@ export function Modal({
                             onClick={onClose}
                             type="button"
                             className="cursor-pointer text-lg leading-none text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                            aria-label="Close"
+                            aria-label={closeLabel}
                         >
                             ✕
                         </button>

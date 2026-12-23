@@ -20,8 +20,6 @@ export function AppearanceSection(): React.JSX.Element {
 
     return (
         <section className="flex flex-col gap-5">
-            <h2 className="text-sm font-semibold text-fg">{t('settings.appearance.title')}</h2>
-
             <div className="flex flex-col items-start gap-2">
                 <SegmentedControl<ThemeValue>
                     label={t('settings.appearance.theme')}

@@ -115,7 +115,7 @@ OpenAPI document. See each app's README before changing either.
 
 Design tokens and presentational components. A component belongs here if it can be described without mentioning the API; `apps/web` keeps routing, queries, URL state and side effects.
 
-- Tokens live in `packages/ui/src/styles/tokens.css` (Quiet Slate, both themes) and are imported by `apps/web/src/index.css` and the Storybook preview.
+- Tokens live in `packages/ui/src/styles/tokens.css` (Daybook, both themes) and are imported by `apps/web/src/index.css` and the Storybook preview.
 - Every component ships three co-located files: `Name.tsx`, `Name.spec.tsx`, `Name.stories.tsx`. No story means not finished.
 - Specs assert behaviour only — role, accessible name, ARIA state, keyboard, callbacks, plus `expect(await axe(container)).toHaveNoViolations()`. **Never assert Tailwind class strings or DOM snapshots:** those change with every design pass. Token correctness is judged in Storybook.
 - `packages/ui` never imports i18next. Copy arrives as props.
@@ -250,6 +250,8 @@ export class CreateTaskDto extends createZodDto<ICreateTaskDto>({
 
 - All user-visible text in `apps/web` comes from `t('key')` via `react-i18next`. No string literals in JSX, including copy passed as props into `@ctm/ui`.
 - Keys live in `apps/web/src/i18n/en.json`, namespaced by surface and named for meaning. English only for now; `fallbackLng` is off so a missing key is a visible bug rather than a rendered key path.
+- All text on the marketing page lives in `apps/landing/src/copy.json`. Public copy claims only what the product does today.
+- The product is called Central in anything a user reads. `ctm` is the CLI command and the code name.
 - Counts and dates are interpolated (`t('tasks.openCount', { count })`) and formatted with `Intl`, never assembled by concatenation.
 
 ### Data Fetching and Writes
@@ -299,6 +301,8 @@ PR descriptions use exactly three headings, in this order, and stay concise:
 - **How** — the approach, and any non-obvious decision or deployment hazard.
 
 No other headings. Keep each section short; the diff carries the detail.
+
+**Long-lived feature branches skip PRs until the end.** Commit straight to the branch while the work is in progress, then open one PR to `main`.
 
 ## Environment Variables
 

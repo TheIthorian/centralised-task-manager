@@ -12,10 +12,10 @@ export function DensityPreview({ rows }: DensityPreviewProps): React.JSX.Element
             {rows.map((row) => (
                 <div
                     key={row.title}
-                    className="flex items-center justify-between gap-3 border-b border-hair px-3 py-[var(--ctm-row-y)] text-[13px] text-fg last:border-b-0"
+                    className="flex items-center justify-between gap-3 border-b border-hair px-3 py-[var(--ctm-row-y)] text-sm text-fg last:border-b-0"
                 >
                     <span className="truncate">{row.title}</span>
-                    <span className="text-[11px] tabular-nums text-muted">{row.meta}</span>
+                    <span className="text-[13px] tabular-nums text-muted">{row.meta}</span>
                 </div>
             ))}
         </div>

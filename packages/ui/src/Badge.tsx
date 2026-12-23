@@ -12,7 +12,7 @@ export function Badge({ variant, children }: BadgeProps): React.JSX.Element {
     return (
         <span
             className={clsx(
-                'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px]',
+                'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs',
                 variant === 'priority' && 'bg-warn-bg text-warn',
                 variant === 'source' && 'bg-nav-on-bg text-muted',
                 variant === 'neutral' && 'bg-nav-on-bg text-muted',

@@ -5,7 +5,16 @@ import { useSearchParams, Navigate } from 'react-router';
 import type { OAuthClientInfoDto } from '@ctm/api-client';
 import { Button, UnverifiedAppNotice } from '@ctm/ui';
 import { useAuth } from '../auth/AuthContext.js';
+import { FormError } from '../components/FormError.js';
+import { CentredPage } from '../components/layout/CentredPage.js';
 import config from '../config.js';
+import {
+    isKnownScope,
+    RESOURCE_LABEL_KEYS,
+    SCOPE_LABEL_KEYS,
+    type ResourceName,
+    type ScopeName,
+} from '../lib/oauth-scopes.js';
 
 type ScopeEntry = {
     scope: string;
@@ -18,33 +27,7 @@ type ScopeGroup = {
     entries: ScopeEntry[];
 };
 
-// i18next reads a colon as a namespace separator, so a scope cannot be a key as it stands.
-const SCOPE_LABEL_KEYS = {
-    openid: 'oauth.consent.scopes.openid',
-    'tasks:read': 'oauth.consent.scopes.tasks_read',
-    'tasks:write': 'oauth.consent.scopes.tasks_write',
-    'connectors:read': 'oauth.consent.scopes.connectors_read',
-    'connectors:write': 'oauth.consent.scopes.connectors_write',
-    'connectors:sync': 'oauth.consent.scopes.connectors_sync',
-    'notifications:read': 'oauth.consent.scopes.notifications_read',
-    'notification-config:read': 'oauth.consent.scopes.notification-config_read',
-    'notification-config:write': 'oauth.consent.scopes.notification-config_write',
-    'profile:read': 'oauth.consent.scopes.profile_read',
-    'profile:write': 'oauth.consent.scopes.profile_write',
-} as const;
-
-const RESOURCE_LABEL_KEYS = {
-    tasks: 'oauth.consent.resources.tasks',
-    connectors: 'oauth.consent.resources.connectors',
-    notifications: 'oauth.consent.resources.notifications',
-    'notification-config': 'oauth.consent.resources.notification-config',
-    profile: 'oauth.consent.resources.profile',
-} as const;
-
-type ScopeName = keyof typeof SCOPE_LABEL_KEYS;
-type ResourceName = keyof typeof RESOURCE_LABEL_KEYS;
-
-/** OAuth consent page — shown when a client requests access to CTM. */
+/** OAuth consent page — shown when a client requests access to an account. */
 export function OAuthConsentPage(): React.JSX.Element {
     const { t } = useTranslation();
     const [params] = useSearchParams();
@@ -151,103 +134,58 @@ export function OAuthConsentPage(): React.JSX.Element {
     };
 
     return (
-        <div className="min-h-dvh flex items-center justify-center p-4">
-            <div className="w-full max-w-sm bg-panel border border-line p-8 rounded-ctm">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em]st text-muted mb-1">
-                    {appName
-                        ? t('oauth.consent.requestingAccess', { app: appName })
-                        : t('oauth.consent.requestingAccessUnnamed')}
-                </p>
-                <h1 className="text-3xl font-semibold tracking-tight text-fg mb-1">{t('oauth.consent.title')}</h1>
-                <p className="text-sm font-medium text-muted mb-5">
-                    {t('oauth.consent.signedInAs', { email: user.email })}
-                </p>
+        <CentredPage
+            eyebrow={
+                appName
+                    ? t('oauth.consent.requestingAccess', { app: appName })
+                    : t('oauth.consent.requestingAccessUnnamed')
+            }
+            title={t('oauth.consent.title')}
+            description={t('oauth.consent.signedInAs', { email: user.email })}
+        >
+            {clientInfo && !clientInfo.isVerified && (
+                <UnverifiedAppNotice
+                    title={t('oauth.consent.unverified.title')}
+                    body={t('oauth.consent.unverified.body')}
+                    hostsLabel={t('oauth.consent.unverified.hostsLabel')}
+                    hosts={clientInfo.redirectHosts}
+                />
+            )}
 
-                {clientInfo && !clientInfo.isVerified && (
-                    <div className="mb-5">
-                        <UnverifiedAppNotice
-                            title={t('oauth.consent.unverified.title')}
-                            body={t('oauth.consent.unverified.body')}
-                            hostsLabel={t('oauth.consent.unverified.hostsLabel')}
-                            hosts={clientInfo.redirectHosts}
-                        />
-                    </div>
-                )}
-
-                {/* Permissions box */}
-                <div className="border border-line bg-panel mb-5 rounded-ctm">
-                    <div className="px-3 py-2 border-b border-line bg-hair">
-                        <span className="text-xs font-semibold uppercase tracking-[0.12em]st text-muted">
-                            {t('oauth.consent.permissions')}
-                        </span>
-                    </div>
-
-                    {/* openid — locked */}
-                    <div className="px-3 py-2.5 border-b border-line flex gap-3 items-center opacity-50">
-                        <div className="w-4 h-4 border border-line bg-hair flex-shrink-0 flex items-center justify-center">
-                            <div className="w-2 h-2 bg-muted" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-semibold text-muted">{t('oauth.consent.scopes.openid')}</p>
-                            <p className="text-[10px] font-medium text-muted uppercase tracking-wide">
-                                {t('oauth.consent.required', { scope: 'openid' })}
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Resource groups */}
-                    {scopeGroups.map((group, idx, arr) => (
-                        <div
-                            key={group.resource}
-                            className={idx < arr.length - 1 ? 'px-3 py-2.5 border-b border-line' : 'px-3 py-2.5'}
-                        >
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em]st text-fg mb-2">
-                                {group.label}
-                            </p>
-                            <div className="flex gap-2 flex-wrap">
-                                {group.entries.map((entry) => {
-                                    const checked = selected.has(entry.scope);
-                                    return (
-                                        <button
-                                            key={entry.scope}
-                                            type="button"
-                                            role="checkbox"
-                                            aria-checked={checked}
-                                            aria-label={entry.label}
-                                            onClick={() => toggleScope(entry.scope)}
-                                            className="flex items-center gap-1.5 cursor-pointer"
-                                        >
-                                            <div
-                                                className={`w-4 h-4 border border-line flex-shrink-0 flex items-center justify-center ${
-                                                    checked ? 'bg-accent' : 'bg-panel'
-                                                }`}
-                                            >
-                                                {checked && <div className="w-2 h-2 bg-accent-fg" />}
-                                            </div>
-                                            <span className="text-xs font-medium text-fg">{entry.label}</span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                <div className="flex flex-col gap-4">
+                    <h2 className="text-sm font-semibold text-fg">{t('oauth.consent.permissions')}</h2>
+                    <p className="text-sm text-fg">
+                        {t('oauth.consent.scopes.openid')}{' '}
+                        <span className="text-muted">{t('oauth.consent.required')}</span>
+                    </p>
+                    {scopeGroups.map((group) => (
+                        <fieldset key={group.resource} className="border-t border-hair pt-3">
+                            <legend className="float-left w-full pb-1 text-[13px] text-muted">{group.label}</legend>
+                            {group.entries.map((entry) => (
+                                <label
+                                    key={entry.scope}
+                                    className="clear-both flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-fg md:min-h-8"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={selected.has(entry.scope)}
+                                        onChange={() => toggleScope(entry.scope)}
+                                        className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                    />
+                                    {entry.label}
+                                </label>
+                            ))}
+                        </fieldset>
                     ))}
                 </div>
-
-                {error && (
-                    <div className="border border-warn bg-warn-bg p-3 mb-4 rounded-ctm">
-                        <p className="text-warn font-medium text-sm">{error}</p>
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit}>
-                    <Button type="submit" disabled={loading} className="w-full mt-2">
-                        {loading ? t('oauth.consent.submitting') : t('oauth.consent.submit')}
-                    </Button>
-                </form>
-
-                <p className="mt-4 text-center text-xs font-medium text-muted">{t('oauth.consent.redirectNote')}</p>
-            </div>
-        </div>
+                <FormError message={error || null} />
+                <Button type="submit" disabled={loading}>
+                    {loading ? t('oauth.consent.submitting') : t('oauth.consent.submit')}
+                </Button>
+                <p className="text-[13px] text-muted">{t('oauth.consent.redirectNote')}</p>
+            </form>
+        </CentredPage>
     );
 }
 
@@ -286,9 +224,4 @@ function resourceOf(scope: ScopeName): ResourceName | null {
     const resource = scope.slice(0, scope.indexOf(':'));
 
     return resource in RESOURCE_LABEL_KEYS ? (resource as ResourceName) : null;
-}
-
-/** Narrows an arbitrary scope string to one this screen knows how to describe. */
-function isKnownScope(scope: string): scope is ScopeName {
-    return scope in SCOPE_LABEL_KEYS;
 }

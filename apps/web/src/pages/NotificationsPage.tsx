@@ -1,152 +1,111 @@
-import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import type { NotificationPreferencesDto, UpdateNotificationPreferencesDto, ChannelPrefsDto } from '@ctm/api-client';
-import { useAuth } from '../auth/AuthContext.js';
-import { useToast } from '../toast/ToastContext.js';
-import { Checkbox } from '@ctm/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import type { ChannelPrefsDto, NotificationPreferencesDto, UpdateNotificationPreferencesDto } from '@ctm/api-client';
+import { Banner, Button, Checkbox, Skeleton } from '@ctm/ui';
+import { getErrorMessage } from '../api/error-message.js';
+import { useAuth } from '../auth/AuthContext.js';
+import { SettingsPage } from '../components/settings/SettingsPage.js';
 
 type NotificationKey = keyof NotificationPreferencesDto;
-type ChannelKey = keyof ChannelPrefsDto;
 
-const ROWS: { key: NotificationKey; label: string }[] = [
-    { key: 'connectorReconnect', label: 'Connector Reconnect' },
-    { key: 'dailySummary', label: 'Daily Summary' },
-    { key: 'reminder', label: 'Reminder' },
-    { key: 'upcomingDeadline', label: 'Upcoming Deadline' },
-];
+const TYPES = [
+    'reminder',
+    'upcomingDeadline',
+    'dailySummary',
+    'connectorReconnect',
+] as const satisfies NotificationKey[];
 
-const CHANNELS: { key: ChannelKey; label: string }[] = [
-    { key: 'inApp', label: 'In-App' },
-    { key: 'discord', label: 'Discord' },
-    { key: 'email', label: 'Email' },
-];
+// The API also stores an email preference, but nothing delivers email yet.
+const CHANNELS = ['inApp', 'discord'] as const satisfies (keyof ChannelPrefsDto)[];
 
-/** Settings sub-page: notification preference grid (per-type × per-channel). */
+/** Settings: which messages are sent, and where. */
 export function NotificationsPage(): React.JSX.Element {
     const { t } = useTranslation();
     const { api } = useAuth();
-    const { showToast } = useToast();
-    const qc = useQueryClient();
-
-    const {
-        data: prefs,
-        isLoading,
-        isError,
-    } = useQuery({
+    const queryClient = useQueryClient();
+    const preferences = useQuery({
         queryKey: ['notification-preferences'],
         queryFn: () => api.getNotificationPreferences(),
     });
+    const { data: connectors } = useQuery({ queryKey: ['connectors'], queryFn: () => api.listConnectors() });
+    const discordConnected = connectors?.some(({ source, accounts }) => source === 'discord' && accounts.length > 0);
 
-    const { data: connectors } = useQuery({
-        queryKey: ['connectors'],
-        queryFn: () => api.listConnectors(),
-    });
-
-    const discordConnected = (connectors?.find((c) => c.source === 'discord')?.accounts.length ?? 0) > 0;
-
-    const mutation = useMutation({
+    const save = useMutation({
         mutationFn: (dto: UpdateNotificationPreferencesDto) => api.updateNotificationPreferences({ dto }),
-        // The response is the saved preferences, so the cache takes what the server agreed
-        // to rather than what the click assumed. Controls disable while the write is in
-        // flight, which is honest about the round trip instead of hiding it.
-        onSuccess: (serverPrefs) => {
-            qc.setQueryData(['notification-preferences'], serverPrefs);
-        },
-        onError: () => {
-            showToast({ title: t('notifications.saveFailed.title'), description: t('notifications.saveFailed.body') });
-        },
+        onSuccess: (saved) => queryClient.setQueryData(['notification-preferences'], saved),
     });
-
-    const handleToggle = (type: NotificationKey, channel: ChannelKey, value: boolean): void => {
-        mutation.mutate({ [type]: { [channel]: value } });
-    };
-
-    if (isLoading) {
-        return (
-            <div className="p-4 md:p-6 max-w-2xl">
-                <p className="font-medium text-sm text-muted">Loading…</p>
-            </div>
-        );
-    }
-
-    if (isError || !prefs) {
-        return (
-            <div className="p-4 md:p-6 max-w-2xl">
-                <p className="text-warn font-medium text-sm">Failed to load notification preferences.</p>
-            </div>
-        );
-    }
 
     return (
-        <div className="p-4 md:p-6 max-w-2xl">
-            <div className="mb-6">
-                <h1 className="text-2xl font-semibold tracking-tight text-fg">
-                    Notifications
-                </h1>
+        <SettingsPage title={t('notifications.title')} description={t('notifications.description')}>
+            {preferences.isPending && <Skeleton rows={4} />}
 
-                <p className="text-muted font-medium text-sm mt-1">
-                    Choose how you receive notifications.
-                </p>
-            </div>
+            {preferences.isError && (
+                <Banner
+                    tone="warn"
+                    title={t('notifications.loadFailed')}
+                    body={getErrorMessage(preferences.error, t('errors.tryAgain'))}
+                    action={
+                        <Button
+                            variant="secondary"
+                            className="mt-1.5 self-start"
+                            onClick={() => void preferences.refetch()}
+                        >
+                            {t('common.retry')}
+                        </Button>
+                    }
+                />
+            )}
 
-            <div className="bg-panel border border-line overflow-x-auto rounded-ctm">
+            {save.isError && (
+                <Banner
+                    tone="warn"
+                    title={t('errors.notSaved')}
+                    body={getErrorMessage(save.error, t('errors.tryAgain'))}
+                />
+            )}
+
+            {preferences.isSuccess && (
                 <table className="w-full border-collapse">
                     <thead>
-                        <tr className="border-b border-line">
-                            <th className="text-left px-4 py-3 font-semibold text-xs tracking-wide text-fg" />
-
-                            {CHANNELS.map(({ key, label }) => (
-                                <th
-                                    key={key}
-                                    className="px-4 py-3 font-semibold text-xs tracking-wide text-fg text-center"
-                                >
-                                    {key === 'discord' && !discordConnected ? (
-                                        <span className="flex flex-col items-center gap-0.5">
-                                            <span className="text-muted">{label}</span>
-
-                                            <Link
-                                                to="/settings/connectors"
-                                                className="inline-flex min-h-11 items-center text-xs font-medium normal-case text-muted underline md:min-h-0"
-                                            >
-                                                {t('notifications.connect')}
-                                            </Link>
-                                        </span>
-                                    ) : (
-                                        label
-                                    )}
+                        <tr className="border-b border-line text-[13px] text-muted">
+                            <th scope="col" className="pb-2 text-left font-medium">
+                                {t('notifications.typeHeading')}
+                            </th>
+                            {CHANNELS.map((channel) => (
+                                <th key={channel} scope="col" className="w-20 pb-2 text-center font-medium md:w-28">
+                                    {t(`notifications.channels.${channel}`)}
                                 </th>
                             ))}
                         </tr>
                     </thead>
-
                     <tbody>
-                        {ROWS.map(({ key, label }, i) => (
-                            <tr
-                                key={key}
-                                className={
-                                    i < ROWS.length - 1 ? 'border-b border-line/10 ' : ''
-                                }
-                            >
-                                <td className="px-4 py-3 font-medium text-sm text-fg">{label}</td>
-
-                                {CHANNELS.map(({ key: channel }) => {
-                                    const isDiscordDisabled = channel === 'discord' && !discordConnected;
+                        {TYPES.map((type) => (
+                            <tr key={type} className="border-b border-hair">
+                                <th scope="row" className="py-3.5 pr-4 text-left font-normal">
+                                    <span className="block text-sm font-medium text-fg">
+                                        {t(`notifications.types.${type}.title`)}
+                                    </span>
+                                    <span className="block text-[13px] text-muted">
+                                        {t(`notifications.types.${type}.body`)}
+                                    </span>
+                                </th>
+                                {CHANNELS.map((channel) => {
+                                    const unavailable = channel === 'discord' && !discordConnected;
 
                                     return (
-                                        <td key={channel} className="px-4 py-3 text-center">
-                                            <div
-                                                className={`flex justify-center ${
-                                                    isDiscordDisabled || mutation.isPending ? 'opacity-40' : ''
-                                                }`}
-                                            >
+                                        <td key={channel}>
+                                            <span className="flex justify-center">
                                                 <Checkbox
-                                                    checked={prefs[key][channel]}
-                                                    onChange={(v) => handleToggle(key, channel, v)}
-                                                    label={`${label} via ${channel}`}
-                                                    disabled={isDiscordDisabled || mutation.isPending}
+                                                    checked={!unavailable && preferences.data[type][channel]}
+                                                    onChange={(value) => save.mutate({ [type]: { [channel]: value } })}
+                                                    label={t('notifications.toggle', {
+                                                        type: t(`notifications.types.${type}.title`),
+                                                        channel: t(`notifications.channels.${channel}`),
+                                                    })}
+                                                    disabled={unavailable || save.isPending}
                                                 />
-                                            </div>
+                                            </span>
                                         </td>
                                     );
                                 })}
@@ -154,7 +113,19 @@ export function NotificationsPage(): React.JSX.Element {
                         ))}
                     </tbody>
                 </table>
-            </div>
-        </div>
+            )}
+
+            {connectors && !discordConnected && (
+                <p className="text-sm text-muted">
+                    {t('notifications.discordHint')}{' '}
+                    <Link
+                        to="/settings/connectors"
+                        className="font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                        {t('notifications.connectDiscord')}
+                    </Link>
+                </p>
+            )}
+        </SettingsPage>
     );
 }

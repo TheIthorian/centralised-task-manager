@@ -15,14 +15,14 @@ export type McpClientAction =
     | { kind: 'copy-url'; settingsUrl: string }
     | { kind: 'copy-command'; command: string };
 
+export type McpClientId = 'claude' | 'claude-code' | 'cursor' | 'vscode' | 'chatgpt';
+
 export type McpClient = {
-    id: string;
+    id: McpClientId;
     label: string;
     brand: BrandKey;
     /** How to add the server to this client. */
     buildAction: (params: { mcpUrl: string }) => McpClientAction;
-    /** Shown under the card so the user knows what the button did. */
-    hint: string;
 };
 
 /** Cursor takes a base64-encoded JSON config; `btoa` is safe here because URLs are ASCII. */
@@ -44,7 +44,6 @@ export const MCP_CLIENTS: McpClient[] = [
         label: 'Claude',
         brand: 'claude',
         buildAction: () => ({ kind: 'copy-url', settingsUrl: 'https://claude.ai/settings/connectors' }),
-        hint: 'URL copied. In Claude, choose “Add custom connector” and paste it, then sign in to approve access.',
     },
     {
         id: 'claude-code',
@@ -54,27 +53,23 @@ export const MCP_CLIENTS: McpClient[] = [
             kind: 'copy-command',
             command: `claude mcp add --transport http ${SERVER_NAME} ${mcpUrl}`,
         }),
-        hint: 'Command copied. Run it in your terminal, then `/mcp` in Claude Code to sign in.',
     },
     {
         id: 'cursor',
         label: 'Cursor',
         brand: 'cursor',
         buildAction: ({ mcpUrl }) => ({ kind: 'deeplink', url: cursorDeeplink({ mcpUrl }) }),
-        hint: 'Cursor will ask you to confirm the install, then sign in.',
     },
     {
         id: 'vscode',
         label: 'VS Code',
         brand: 'vscode',
         buildAction: ({ mcpUrl }) => ({ kind: 'deeplink', url: vsCodeDeeplink({ mcpUrl }) }),
-        hint: 'VS Code will ask you to confirm the install, then sign in.',
     },
     {
         id: 'chatgpt',
         label: 'ChatGPT',
         brand: 'chatgpt',
         buildAction: () => ({ kind: 'copy-url', settingsUrl: 'https://chatgpt.com/#settings/Connectors' }),
-        hint: 'URL copied. In ChatGPT, add a connector and paste it, then sign in to approve access.',
     },
 ];

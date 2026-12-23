@@ -1,42 +1,35 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
-import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { t } from 'i18next';
+import { axe } from 'jest-axe';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
 import { NotFoundPage } from './NotFoundPage.js';
 
+function renderPage(): HTMLElement {
+    return render(
+        <MemoryRouter initialEntries={['/week', '/nowhere']}>
+            <Routes>
+                <Route path="/week" element={<p>Week</p>} />
+                <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+        </MemoryRouter>,
+    ).container;
+}
+
 describe('NotFoundPage', () => {
-    it('renders 404 heading', () => {
-        render(
-            <MemoryRouter>
-                <NotFoundPage />
-            </MemoryRouter>,
-        );
-        expect(screen.getByText('404')).toBeInTheDocument();
+    it('says the page is missing and offers the tasks', async () => {
+        const container = renderPage();
+
+        expect(screen.getByRole('heading', { name: t('notFound.title') })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: t('nav.backToTasks') })).toHaveAttribute('href', '/');
+        expect(await axe(container)).toHaveNoViolations();
     });
 
-    it('renders descriptive copy', () => {
-        render(
-            <MemoryRouter>
-                <NotFoundPage />
-            </MemoryRouter>,
-        );
-        expect(screen.getByText("This page doesn't exist.")).toBeInTheDocument();
-    });
+    it('goes back to where the reader came from', async () => {
+        renderPage();
+        await userEvent.click(screen.getByRole('button', { name: t('notFound.back') }));
 
-    it('renders Go to Tasks link', () => {
-        render(
-            <MemoryRouter>
-                <NotFoundPage />
-            </MemoryRouter>,
-        );
-        expect(screen.getByRole('link', { name: /go to tasks/i })).toBeInTheDocument();
-    });
-
-    it('renders Back button', () => {
-        render(
-            <MemoryRouter>
-                <NotFoundPage />
-            </MemoryRouter>,
-        );
-        expect(screen.getByRole('button', { name: /back/i })).toBeInTheDocument();
+        expect(screen.getByText('Week')).toBeInTheDocument();
     });
 });

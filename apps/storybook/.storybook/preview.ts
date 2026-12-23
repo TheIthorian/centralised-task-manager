@@ -4,7 +4,7 @@ import './preview.css';
 const preview: Preview = {
     globalTypes: {
         theme: {
-            description: 'Quiet Slate ships two themes; every story is reviewed in both.',
+            description: 'Daybook ships two themes; every story is reviewed in both.',
             toolbar: {
                 title: 'Theme',
                 items: [

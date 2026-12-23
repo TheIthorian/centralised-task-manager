@@ -1,239 +1,184 @@
-import { useRef, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import type { TaskDto, UpdateTaskDto, SetFuzzyDeadlineDto } from '@ctm/api-client';
-import { useAuth } from '../auth/AuthContext.js';
-import { TaskDetailPanel } from '../components/tasks/TaskDetailPanel.js';
+import { EmptyState } from '@ctm/ui';
+import { PageHeader } from '../components/layout/PageHeader.js';
+import { SourceMark } from '../components/tasks/SourceMark.js';
+import { TasksQueryState } from '../components/tasks/TasksQueryState.js';
+import { useNow } from '../hooks/useNow.js';
+import { useOpenTasks } from '../hooks/useOpenTasks.js';
+import { formatDueLabel } from '../lib/format-task.js';
+import {
+    buildTimelinePlan,
+    TIMELINE_WEEKS,
+    timelineOffset,
+    type TimelinePlan,
+    type TimelineRow,
+} from '../lib/timeline-plan.js';
+import { useWorkspace } from '../workspace/WorkspaceContext.js';
 
-const DAY_WIDTH_PX = 24;
-const LEFT_COL_PX = 180;
+/** Title column, then the weeks. A phone has no room for both, so there the title sits above its line. */
+const ROW_CLASS = 'md:grid md:grid-cols-[260px_1fr]';
 
-/*
- * Outlined rather than filled: bars overlap on a busy week, and two solid blocks on top of
- * each other lose both titles. A tint with a coloured edge keeps every bar readable.
- */
-const PRIORITY_BAR: Record<number, string> = {
-    1: 'border-warn bg-warn-bg text-warn',
-    2: 'border-accent bg-accent/15 text-fg',
-    3: 'border-line bg-panel text-fg',
-    4: 'border-line bg-panel text-muted',
-};
-
-function startOfDay(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function diffDays(a: Date, b: Date): number {
-    return Math.round((b.getTime() - a.getTime()) / 86_400_000);
-}
-
-function shortDate(d: Date): string {
-    return `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`;
-}
-
-/** Horizontal scrollable timeline. Tasks shown as bars from createdAt to dueDate. */
+/** The next eight weeks: windows as bars, dates as points, repeats as rings. */
 export function TimelinePage(): React.JSX.Element {
     const { t } = useTranslation();
-    const { api } = useAuth();
-    const qc = useQueryClient();
-    const [editTask, setEditTask] = useState<TaskDto | null>(null);
-    const scrollRef = useRef<HTMLDivElement>(null);
-
-    const { data: tasks = [], isLoading } = useQuery({
-        queryKey: ['timeline-tasks'],
-        queryFn: () => api.listTasks({ filter: 'all' }),
-    });
-
-    const saveMutation = useMutation({
-        mutationFn: ({ id, dto }: { id: string; dto: UpdateTaskDto }) => api.updateTask({ id, dto }),
-        onSuccess: (updated) => {
-            qc.setQueryData<TaskDto[]>(['timeline-tasks'], (prev = []) =>
-                prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)),
-            );
-        },
-    });
-
-    const deleteMutation = useMutation({
-        mutationFn: (id: string) => api.deleteTask({ id }),
-        onSuccess: (_data, id) => {
-            qc.setQueryData<TaskDto[]>(['timeline-tasks'], (prev = []) => prev.filter((t) => t.id !== id));
-        },
-    });
-
-    const setFuzzyMutation = useMutation({
-        mutationFn: ({ id, dto }: { id: string; dto: SetFuzzyDeadlineDto }) => api.setFuzzyDeadline({ id, dto }),
-        onSuccess: (updated) => {
-            qc.setQueryData<TaskDto[]>(['timeline-tasks'], (prev = []) =>
-                prev.map((t) => (t.id === updated.id ? { ...t, fuzzyDeadline: updated.fuzzyDeadline } : t)),
-            );
-        },
-    });
-
-    const removeFuzzyMutation = useMutation({
-        mutationFn: (id: string) => api.removeFuzzyDeadline({ id }),
-        onSuccess: (updated) => {
-            qc.setQueryData<TaskDto[]>(['timeline-tasks'], (prev = []) =>
-                prev.map((t) => (t.id === updated.id ? { ...t, fuzzyDeadline: null } : t)),
-            );
-        },
-    });
-
-    // Compute time range
-    const today = startOfDay(new Date());
-    const tasksWithDates = tasks.filter((t) => t.createdAt);
-    const starts = tasksWithDates.map((t) => startOfDay(new Date(t.createdAt)));
-    const ends = tasksWithDates.map((t) =>
-        t.due?.date ? startOfDay(new Date(t.due.date)) : startOfDay(new Date(t.createdAt)),
-    );
-
-    const minDate = starts.length > 0 ? new Date(Math.min(...starts.map((d) => d.getTime()))) : today;
-    const maxDate = ends.length > 0 ? new Date(Math.max(...ends.map((d) => d.getTime()))) : today;
-
-    const rangeStart = new Date(minDate.getTime() - 7 * 86_400_000);
-    const rangeEnd = new Date(maxDate.getTime() + 7 * 86_400_000);
-    const totalDays = Math.max(diffDays(rangeStart, rangeEnd), 30);
-
-    // The canvas is measured in percentages of the range and only falls back to a fixed
-    // day width once the range is long enough to need scrolling. A short range then fills
-    // the window instead of leaving the right half of the page blank.
-    const minCanvasWidth = totalDays * DAY_WIDTH_PX;
-    const percentOf = (days: number): string => `${(days / totalDays) * 100}%`;
-
-    // Month tick marks for the axis
-    type MonthTick = { label: string; left: string };
-    const monthTicks: MonthTick[] = [];
-    const cursor = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1);
-
-    while (cursor <= rangeEnd) {
-        const offsetDays = diffDays(rangeStart, cursor);
-        if (offsetDays >= 0) {
-            monthTicks.push({
-                label: `${cursor.toLocaleString('en', { month: 'short' })} ${cursor.getFullYear()}`,
-                left: percentOf(offsetDays),
-            });
-        }
-        cursor.setMonth(cursor.getMonth() + 1);
-    }
-
-    const todayOffsetDays = diffDays(rangeStart, today);
-    const todayVisible = todayOffsetDays >= 0 && todayOffsetDays <= totalDays;
+    const query = useOpenTasks();
+    const now = useNow();
+    const plan = buildTimelinePlan({ tasks: query.data ?? [], now });
+    const hidden = [
+        plan.beyond > 0 && t('timeline.beyond', { count: plan.beyond }),
+        plan.undated > 0 && t('timeline.undated', { count: plan.undated }),
+    ].filter(Boolean);
 
     return (
-        <div className="p-4 md:p-6 flex flex-col" style={{ height: 'calc(100dvh - 4rem)' }}>
-            <h1 className="mb-4 pr-24 text-2xl font-semibold tracking-tight text-fg">{t('timeline.title')}</h1>
+        <>
+            <PageHeader title={t('nav.timeline')} summary={t('timeline.summary', { count: TIMELINE_WEEKS })} />
+            <TasksQueryState query={query}>
+                {plan.rows.length === 0 ? (
+                    <div className="p-5">
+                        <EmptyState title={t('timeline.empty.title')} body={t('timeline.empty.body')} />
+                    </div>
+                ) : (
+                    <>
+                        <TimelineScale plan={plan} />
+                        <ul className="relative">
+                            {plan.rows.map((row) => (
+                                <TimelineItem key={row.task.id} row={row} today={plan.today} now={now} />
+                            ))}
+                        </ul>
+                        <Legend />
+                    </>
+                )}
+                {hidden.map((note) => (
+                    <p key={String(note)} className="px-5 pb-2 text-[13px] text-muted">
+                        {note}
+                    </p>
+                ))}
+            </TasksQueryState>
+        </>
+    );
+}
 
-            {isLoading && (
-                <p className="text-sm font-medium uppercase tracking-wide text-muted">{t('common.loading')}</p>
-            )}
+function TimelineScale({ plan }: { plan: TimelinePlan }): React.JSX.Element {
+    const { t, i18n } = useTranslation();
+    const format = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
 
-            {!isLoading && (
-                <div className="flex border border-line overflow-hidden flex-1 min-h-0 rounded-ctm">
-                    {/* Left column — task titles */}
-                    <div
-                        style={{ width: LEFT_COL_PX, minWidth: LEFT_COL_PX }}
-                        className="flex flex-shrink-0 flex-col overflow-y-auto border-r border-line"
+    return (
+        <div aria-hidden="true" className={clsx(ROW_CLASS, 'border-b border-hair bg-bg px-4 md:px-0')}>
+            <span className="hidden border-r border-hair px-5 py-2 text-[13px] text-muted md:block">
+                {t('timeline.task')}
+            </span>
+            <span className="relative block h-9">
+                {plan.weeks.map((week, index) => (
+                    <span
+                        key={week.getTime()}
+                        className={clsx(
+                            'absolute top-2 whitespace-nowrap pl-1.5 text-[13px] text-muted',
+                            index % 2 === 1 && 'hidden lg:inline',
+                        )}
+                        style={{ left: timelineOffset(index * 7) }}
                     >
-                        <div className="h-8 flex-shrink-0 border-b border-line bg-nav-on-bg" />
-                        {tasks.map((task) => (
-                            <div
-                                key={task.id}
-                                className="h-9 flex-shrink-0 border-b border-line/20 flex items-center px-2 overflow-hidden"
-                            >
-                                <span
-                                    className={`truncate text-xs ${
-                                        task.completed
-                                            ? 'line-through text-muted'
-                                            : 'text-fg'
-                                    }`}
-                                >
-                                    {task.title}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Right — scrollable canvas */}
-                    <div ref={scrollRef} className="overflow-x-auto overflow-y-auto flex-1">
-                        <div style={{ minWidth: minCanvasWidth, position: 'relative' }}>
-                            {/* Time axis */}
-                            <div
-                                className="relative h-8 flex-shrink-0 border-b border-line bg-nav-on-bg"
-                            >
-                                {monthTicks.map((tick) => (
-                                    <span
-                                        key={`${tick.label}-${tick.left}`}
-                                        className="pointer-events-none absolute top-0 flex h-full items-center pl-1 text-[10px] uppercase tracking-[0.1em] text-muted"
-                                        style={{ left: tick.left }}
-                                    >
-                                        {tick.label}
-                                    </span>
-                                ))}
-                                {todayVisible && (
-                                    <div
-                                        className="absolute top-0 bottom-0 w-px bg-warn"
-                                        style={{ left: percentOf(todayOffsetDays) }}
-                                    />
-                                )}
-                            </div>
-
-                            {/* Task rows */}
-                            {tasks.map((task) => {
-                                const taskStart = startOfDay(new Date(task.createdAt));
-                                const taskEnd = task.due?.date ? startOfDay(new Date(task.due.date)) : taskStart;
-                                const widthDays = Math.max(diffDays(taskStart, taskEnd), 1);
-                                const barClass = PRIORITY_BAR[task.priority ?? 3];
-
-                                return (
-                                    <div
-                                        key={task.id}
-                                        className="relative h-12 border-b border-line/20 md:h-9"
-                                    >
-                                        {todayVisible && (
-                                            <div
-                                                className="absolute top-0 bottom-0 w-px bg-warn/30 pointer-events-none"
-                                                style={{ left: percentOf(todayOffsetDays) }}
-                                            />
-                                        )}
-                                        <button
-                                            onClick={() => setEditTask(task)}
-                                            className={`absolute top-0.5 flex h-11 cursor-pointer items-center overflow-hidden rounded-[4px] border px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:top-1.5 md:h-6 ${barClass} ${
-                                                task.completed ? 'opacity-40' : ''
-                                            }`}
-                                            style={{
-                                                left: percentOf(diffDays(rangeStart, taskStart)),
-                                                width: percentOf(widthDays),
-                                                minWidth: 8,
-                                            }}
-                                            title={`${task.title} · ${shortDate(taskStart)} → ${shortDate(taskEnd)}`}
-                                        >
-                                            <span className="truncate text-xs font-medium">{task.title}</span>
-                                        </button>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            <TaskDetailPanel
-                task={editTask}
-                open={editTask !== null}
-                onClose={() => setEditTask(null)}
-                onSave={async (id, dto) => {
-                    await saveMutation.mutateAsync({ id, dto });
-                }}
-                onDelete={async (id) => {
-                    await deleteMutation.mutateAsync(id);
-                }}
-                onSetFuzzyDeadline={async (id, dto) => {
-                    await setFuzzyMutation.mutateAsync({ id, dto });
-                }}
-                isSaving={saveMutation.isPending}
-                isDeleting={deleteMutation.isPending}
-                isSettingFuzzy={setFuzzyMutation.isPending}
-                isRemovingFuzzy={removeFuzzyMutation.isPending}
-            />
+                        {format.format(week)}
+                    </span>
+                ))}
+            </span>
         </div>
+    );
+}
+
+function TimelineItem({ row, today, now }: { row: TimelineRow; today: number; now: Date }): React.JSX.Element {
+    const { t, i18n } = useTranslation();
+    const { actions, select, selectedId } = useWorkspace();
+    const { task } = row;
+    const due = formatDueLabel({ task, now, locale: i18n.language, t });
+    const pending = actions.pendingIds.has(task.id);
+
+    return (
+        <li className={clsx('border-b border-hair', selectedId === task.id && 'bg-selected')}>
+            <button
+                type="button"
+                onClick={() => select(task.id)}
+                aria-pressed={selectedId === task.id}
+                aria-disabled={pending}
+                className={clsx(
+                    ROW_CLASS,
+                    'w-full cursor-pointer px-4 py-2 text-left hover:bg-nav-bg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent md:p-0',
+                    pending && 'opacity-55',
+                )}
+            >
+                <span className="flex min-w-0 items-center gap-2.5 md:border-r md:border-hair md:px-5 md:py-[var(--ctm-row-y)]">
+                    <SourceMark source={task.source} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-medium text-fg">{task.title}</span>
+                        <span className={clsx('truncate text-[13px]', due?.overdue ? 'text-warn' : 'text-muted')}>
+                            {due?.label}
+                            {task.due?.recurrence && ` · ${t('timeline.repeats')}`}
+                        </span>
+                    </span>
+                </span>
+                <span aria-hidden="true" className="relative block h-7 md:h-auto">
+                    {Array.from({ length: TIMELINE_WEEKS }, (_, index) => (
+                        <span
+                            key={index}
+                            className="absolute inset-y-0 border-l border-hair"
+                            style={{ left: timelineOffset(index * 7) }}
+                        />
+                    ))}
+                    <span className="absolute inset-y-0 w-px bg-warn" style={{ left: timelineOffset(today + 0.5) }} />
+                    <Marks row={row} />
+                </span>
+            </button>
+        </li>
+    );
+}
+
+function Marks({ row }: { row: TimelineRow }): React.JSX.Element {
+    if (row.kind === 'window') {
+        return (
+            <span
+                className="absolute top-1/2 h-4 -translate-y-1/2 rounded-full border border-window-line bg-window"
+                style={{ left: timelineOffset(row.first), width: timelineOffset(row.last - row.first + 1) }}
+            />
+        );
+    }
+
+    return (
+        <>
+            {row.repeats.map((day) => (
+                <span
+                    key={day}
+                    className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-bg"
+                    style={{ left: timelineOffset(day + 0.5) }}
+                />
+            ))}
+            <span
+                className={clsx(
+                    'absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full',
+                    row.late ? 'bg-warn' : 'bg-accent',
+                )}
+                style={{ left: timelineOffset(row.at + 0.5) }}
+            />
+        </>
+    );
+}
+
+function Legend(): React.JSX.Element {
+    const { t } = useTranslation();
+
+    return (
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 px-5 py-3 text-[13px] text-muted">
+            <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-3 w-7 rounded-full border border-window-line bg-window" />
+                {t('timeline.legend.window')}
+            </li>
+            <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-3 w-3 rounded-full bg-accent" />
+                {t('timeline.legend.date')}
+            </li>
+            <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-accent" />
+                {t('timeline.legend.repeat')}
+            </li>
+        </ul>
     );
 }

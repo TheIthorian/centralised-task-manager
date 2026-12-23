@@ -25,7 +25,7 @@ export function Checkbox({ checked, onChange, label, disabled }: CheckboxProps):
                 // area is grown instead, so a thumb has the full target the box does not show.
                 'before:absolute before:-inset-[13px] before:content-[""] md:before:hidden',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                checked ? 'border-accent bg-accent' : 'border-muted bg-panel',
+                checked ? 'border-primary bg-primary' : 'border-muted bg-transparent',
                 disabled && 'cursor-not-allowed opacity-50',
             )}
         >
@@ -36,7 +36,7 @@ export function Checkbox({ checked, onChange, label, disabled }: CheckboxProps):
                     viewBox="0 0 12 10"
                     fill="none"
                     aria-hidden="true"
-                    className="text-accent-fg motion-safe:animate-[ctm-pop_var(--duration-surface)_var(--ease-surface)]"
+                    className="text-primary-fg motion-safe:animate-[ctm-pop_var(--duration-surface)_var(--ease-surface)]"
                 >
                     <path
                         d="M1 5L4.5 8.5L11 1"

@@ -1,27 +1,42 @@
 /*
- * Quiet Slate. Green-biased neutrals so the greys read as chosen rather than inherited,
- * one pine accent, hairline borders, and no offset shadows. The only shadow in the system
- * is for overlays, which sit above blurred content and have to detach from it.
+ * Daybook. White working surface, cool greys and one blue. Red is spent only on things that are
+ * late or broken, so it still means something when it appears.
  */
 @theme {
-    --color-bg: #fbfbfa;
-    --color-panel: #ffffff;
-    --color-fg: #1c1f1e;
-    --color-muted: #6b716e;
-    --color-line: #e2e4e1;
-    --color-hair: #eceeeb;
-    --color-accent: #2f5d50;
-    --color-accent-fg: #ffffff;
-    --color-warn: #a2442f;
-    --color-warn-bg: #faeeeb;
-    --color-nav-bg: #f1f2f0;
-    --color-nav-fg: #5c625f;
-    --color-nav-on-bg: #e2e7e4;
-    --color-nav-on-fg: #1c1f1e;
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-    --radius-ctm: 8px;
+    --color-bg: #ffffff;
+    --color-panel: #ffffff;
+    --color-raised: #ffffff;
+    --color-fg: #1b2028;
+    --color-muted: #5b626d;
+    --color-line: #d5d9df;
+    --color-hair: #e8ebee;
+    --color-accent: #1d4fa8;
+    --color-accent-fg: #ffffff;
+    /* Filled controls. Separate from accent because in dark the text blue is too pale to carry white. */
+    --color-primary: #1d4fa8;
+    --color-primary-hover: #163f88;
+    --color-primary-fg: #ffffff;
+    --color-warn: #b3261e;
+    --color-warn-bg: #fcf3f2;
+    --color-warn-line: #d9a6a2;
+    --color-nav-bg: #f7f8f9;
+    --color-nav-fg: #1b2028;
+    --color-nav-on-bg: #e9ebee;
+    --color-nav-on-fg: #1b2028;
+    --color-segment: #ffffff;
+    --color-selected: #e9f0fb;
+    /* A task placed at a time. */
+    --color-block: #f1f5fb;
+    --color-block-line: #b9cbe8;
+    /* A run of days a task can be done on. */
+    --color-window: #c9d9f3;
+    --color-window-line: #7e9fd6;
+
+    --radius-ctm: 6px;
     --radius-overlay: 12px;
-    --shadow-overlay: 0 18px 40px rgb(0 0 0 / 0.22);
+    --shadow-overlay: 0 14px 36px rgb(20 28 40 / 0.22);
 
     --duration-press: 120ms;
     --duration-surface: 180ms;
@@ -33,25 +48,34 @@
     --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
-/*
- * Dark keeps the same hue family; only colour moves. The accent lifts to a paler pine
- * because the light accent is unreadable on the dark ground.
- */
+/* Panels that float are lighter than the page: on a dark ground a shadow alone does not lift them. */
 :where(.dark) {
-    --color-bg: #121614;
-    --color-panel: #191e1b;
-    --color-fg: #e4e8e5;
-    --color-muted: #98a09b;
-    --color-line: #262c29;
-    --color-hair: #1f2522;
-    --color-accent: #7fbfa9;
-    --color-accent-fg: #0f1412;
-    --color-warn: #e8917a;
-    --color-warn-bg: #2a1c19;
-    --color-nav-bg: #0d100f;
-    --color-nav-fg: #98a09b;
-    --color-nav-on-bg: #1f2724;
-    --color-nav-on-fg: #e4e8e5;
+    --color-bg: #16191f;
+    --color-panel: #16191f;
+    --color-raised: #1e232a;
+    --color-fg: #e8ebef;
+    --color-muted: #9da6b3;
+    --color-line: #3b434f;
+    --color-hair: #272d36;
+    --color-accent: #8fb4f5;
+    --color-accent-fg: #16191f;
+    --color-primary: #2f66cc;
+    --color-primary-hover: #3870d6;
+    --color-primary-fg: #ffffff;
+    --color-warn: #f2948c;
+    --color-warn-bg: #2e1d1d;
+    --color-warn-line: #7a423f;
+    --color-nav-bg: #111419;
+    --color-nav-fg: #e8ebef;
+    --color-nav-on-bg: #252b33;
+    --color-nav-on-fg: #e8ebef;
+    --color-segment: #3c4552;
+    --color-selected: #1f2d47;
+    --color-block: #1c2636;
+    --color-block-line: #3c5687;
+    --color-window: #2f4a7a;
+    --color-window-line: #6289cc;
+    --shadow-overlay: 0 14px 36px rgb(0 0 0 / 0.5);
 }
 
 /*

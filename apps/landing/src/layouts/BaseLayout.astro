@@ -1,4 +1,5 @@
 ---
+import copy from '../copy.json';
 import '../styles/global.css';
 
 interface Props {
@@ -7,8 +8,8 @@ interface Props {
 }
 
 const {
-  title = 'CTM — Centralised Task Manager',
-  description = 'Connect Todoist, Google Tasks, and more. Manage all your tasks from a single dashboard, CLI, or AI agent.',
+  title = copy.meta.title,
+  description = copy.meta.description,
 } = Astro.props;
 ---
 
@@ -24,6 +25,7 @@ const {
     <meta property="og:type" content="website" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!--
       Blocking on purpose: the theme class has to be on <html> before first paint, or a
       dark-mode visitor gets a white flash. `theme` is the key apps/web writes, so a choice

@@ -46,7 +46,7 @@ export function AutoGrowTextarea({
             onMouseUp={(event) => {
                 draggedHeight.current = event.currentTarget.clientHeight;
             }}
-            className={`${FIELD_CONTROL_CLASS} h-auto min-h-[8.25rem] resize-y py-2 md:min-h-[6.75rem]`}
+            className={`${FIELD_CONTROL_CLASS} h-auto min-h-[5rem] resize-y py-2`}
         />
     );
 }

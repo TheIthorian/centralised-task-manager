@@ -6,7 +6,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     size?: ButtonSize;
 };
 
-/** Quiet Slate button: one accent, a hairline border, and no offset shadow. */
+/** The standard button, in four variants and two sizes. */
 export function Button({
     variant = 'primary',
     size = 'md',

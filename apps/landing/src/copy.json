@@ -1,0 +1,116 @@
+{
+    "meta": {
+        "title": "Central: plan your day from the tasks you already have",
+        "description": "Central brings together your tasks from Google Tasks, Notion and Todoist, so you can decide when each one gets done."
+    },
+    "nav": {
+        "label": "Main",
+        "apps": "Your apps",
+        "windows": "Flexible deadlines",
+        "assistants": "Assistants",
+        "data": "Your data",
+        "signIn": "Sign in",
+        "docs": "Docs",
+        "createAccount": "Create an account"
+    },
+    "hero": {
+        "title": "Plan your day from the tasks you already have",
+        "body": "Central brings together your tasks from Google Tasks, Notion and Todoist, so you can see all of them and decide when each one gets done."
+    },
+    "planner": {
+        "label": "Try planning a day",
+        "date": "Thursday 14 May",
+        "summary": "{scheduled} scheduled, {busy}. {free} free until 16:00.",
+        "unscheduled": "Unscheduled",
+        "schedule": "Schedule",
+        "pickTask": "Select a task, then choose a free slot.",
+        "pickSlot": "Now choose a free slot.",
+        "noSlot": "No slot is long enough. Try a shorter task.",
+        "allPlaced": "Everything has a time.",
+        "reset": "Start again",
+        "slot": "Schedule at {time}",
+        "range": "{start} to {end}",
+        "tasks": {
+            "quote": "Send revised quote to Harper Studio",
+            "dentist": "Call the dentist back",
+            "talk": "Draft talk outline for June meetup",
+            "insurance": "Renew home insurance",
+            "paper": "Order printer paper",
+            "backup": "Back up laptop",
+            "paint": "Choose hallway paint",
+            "trip": "Plan Lisbon trip"
+        },
+        "timing": {
+            "late": "2 days late",
+            "today": "Today",
+            "week": "Any day this week",
+            "month": "Any day this month"
+        }
+    },
+    "apps": {
+        "title": "Keep the apps you use. See every task in one list.",
+        "body": "Connect several accounts from each one. This is what Central reads. Whatever an app cannot hold, you add in Central.",
+        "tableLabel": "What comes in from each app",
+        "inCentral": "In Central",
+        "setInCentral": "Set it in Central",
+        "rows": {
+            "title": ["Title", "Title", "Name", "Task name"],
+            "notes": ["Notes", "Details", "Page text", "Description"],
+            "date": ["Date", "Date", "Due date", "Date"],
+            "repeat": ["Repeat", null, null, "Repeating date"],
+            "length": ["Length", null, null, "Duration"],
+            "priority": ["Priority", null, "Priority", "Priority"],
+            "tags": ["Tags", null, "Tags", "Labels"],
+            "completed": ["Completed", "Completed", "Status", "Completed"]
+        }
+    },
+    "windows": {
+        "title": "Some tasks need a week, not a date",
+        "body": "Give a task a window, such as any day this week or this month. It stays in view the whole time, and it is never marked late for missing a day you only guessed at.",
+        "nudge": "Ask for a daily or weekly reminder if you want a push.",
+        "demo": {
+            "task": "Back up laptop",
+            "today": "Today, Thu 14 May",
+            "question": "When does it need doing?",
+            "week": "This week",
+            "month": "This month",
+            "someday": "Someday",
+            "weekResult": "Any day until Sunday 17 May. 3 days left.",
+            "monthResult": "Any day until Sunday 31 May. 17 days left.",
+            "somedayResult": "No deadline. It waits under Someday until you want it."
+        }
+    },
+    "assistants": {
+        "title": "Ask Claude, or use the terminal",
+        "body": "Central works with Claude, ChatGPT, Cursor and VS Code. They can list your tasks, add new ones and set windows, once you approve access.",
+        "cli": "There is a command line tool too. You can revoke access for any app in Settings.",
+        "terminalLabel": "Example terminal session",
+        "listComment": "What is due today?",
+        "addComment": "Add a task with a date",
+        "windowComment": "Any day this week, with a daily reminder"
+    },
+    "data": {
+        "title": "Your accounts and your data",
+        "questions": [
+            {
+                "question": "What can Central see in my Google account?",
+                "answer": "Your Google Tasks and your email address. It does not ask for Gmail or Google Calendar."
+            },
+            {
+                "question": "What about Notion?",
+                "answer": "You choose what to share when you connect, then pick one database that holds your tasks."
+            },
+            {
+                "question": "What happens if I disconnect an app?",
+                "answer": "Tasks already in Central stay there and stop updating. Nothing is deleted in the other app."
+            },
+            {
+                "question": "Can I take my data with me?",
+                "answer": "Yes. Export your tasks, notifications and profile as JSON whenever you like."
+            }
+        ]
+    },
+    "closing": {
+        "title": "Connect an app and plan tomorrow"
+    }
+}

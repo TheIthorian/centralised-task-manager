@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo } from 'react';
-import config from '../config.js';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@ctm/ui';
+import { ErrorDetails } from './ErrorDetails.js';
 
 type Props = {
     children: React.ReactNode;
@@ -10,7 +12,7 @@ type State = {
     error: Error | null;
 };
 
-/** Catches JS errors in its subtree and renders an inline fallback card. */
+/** Catches JS errors in its subtree and renders an inline fallback. */
 export class ErrorBoundary extends Component<Props, State> {
     constructor(props: Props) {
         super(props);
@@ -30,39 +32,22 @@ export class ErrorBoundary extends Component<Props, State> {
         const { children, fallback } = this.props;
 
         if (!error) return children;
-        if (fallback) return fallback;
 
-        return (
-            <div
-                role="alert"
-                className="m-4 border border-line bg-panel p-6 max-w-lg rounded-ctm"
-            >
-                <h2 className="text-xl font-semibold text-fg mb-2">
-                    Something went wrong
-                </h2>
-                <p className="text-muted dark:text-neutral-400 mb-4 text-sm">
-                    An unexpected error occurred in this section.
-                </p>
-                {config.isDev && (
-                    <details className="mb-4 text-xs font-mono">
-                        <summary className="cursor-pointer text-muted dark:text-neutral-400 mb-1">
-                            Error details
-                        </summary>
-                        <pre className="bg-neutral-100 dark:bg-neutral-800 p-3 overflow-auto text-warn whitespace-pre-wrap">
-                            {error.message}
-                            {'\n'}
-                            {error.stack}
-                        </pre>
-                    </details>
-                )}
-                <button
-                    type="button"
-                    onClick={() => window.location.reload()}
-                    className="inline-flex items-center justify-center gap-2 border border-line font-semibold uppercase tracking-[0.12em] text-sm px-4 py-2 bg-fg dark:bg-accent text-accent-fg transition-all duration-100 hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-none cursor-pointer rounded-ctm"
-                >
-                    Reload
-                </button>
-            </div>
-        );
+        return fallback ?? <SectionError error={error} />;
     }
+}
+
+function SectionError({ error }: { error: Error }): React.JSX.Element {
+    const { t } = useTranslation();
+
+    return (
+        <div role="alert" className="m-4 flex max-w-lg flex-col items-start gap-4 rounded-ctm border border-line p-5">
+            <div>
+                <h2 className="text-base font-semibold text-fg">{t('errors.generic')}</h2>
+                <p className="pt-1 text-sm text-muted">{t('crash.section')}</p>
+            </div>
+            <Button onClick={() => window.location.reload()}>{t('crash.reload')}</Button>
+            <ErrorDetails text={`${error.message}\n${error.stack ?? ''}`} />
+        </div>
+    );
 }

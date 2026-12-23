@@ -106,9 +106,7 @@ export function CommandPalette({
         const hit = (item: CommandItem): boolean =>
             !term || `${item.label} ${item.keywords ?? ''}`.toLowerCase().includes(term);
 
-        return scoped.filter(hit).sort(
-            (a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group),
-        );
+        return scoped.filter(hit).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
     }, [items, query]);
 
     if (!open) return null;
@@ -181,12 +179,12 @@ export function CommandPalette({
                 aria-modal="true"
                 aria-label={copy.title}
                 className={clsx(
-                    'w-[min(520px,90vw)] overflow-hidden rounded-[12px] border border-fg/15',
-                    'bg-panel/90 shadow-overlay',
+                    'w-[min(520px,90vw)] overflow-hidden rounded-[12px] border border-line',
+                    'bg-raised shadow-overlay',
                     'motion-safe:animate-[ctm-rise_180ms_cubic-bezier(.2,.8,.3,1)]',
                 )}
             >
-                <div className="flex items-center gap-2.5 border-b border-hair bg-fg/3 px-3.5 py-3">
+                <div className="flex items-center gap-2.5 border-b border-hair px-3.5 py-3">
                     <Kbd>⌘K</Kbd>
                     <input
                         ref={inputRef}
@@ -221,7 +219,7 @@ export function CommandPalette({
                                 {heading && (
                                     <div
                                         role="presentation"
-                                        className="px-3.5 pb-1 pt-2.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted"
+                                        className="px-3.5 pb-1 pt-2.5 text-xs font-medium text-muted"
                                     >
                                         {heading}
                                     </div>
@@ -233,22 +231,22 @@ export function CommandPalette({
                                     onMouseEnter={() => setSelected(index)}
                                     onClick={() => onRun(item)}
                                     className={clsx(
-                                        'grid grid-cols-[16px_1fr_auto] items-center gap-2.5 px-3.5 py-2 text-[13px] text-fg',
-                                        index === selected && 'bg-accent/12',
+                                        'grid grid-cols-[16px_1fr_auto] items-center gap-2.5 px-3.5 py-2 text-sm text-fg',
+                                        index === selected && 'bg-selected',
                                     )}
                                 >
                                     <span aria-hidden="true" className="text-center text-[11px] text-muted">
                                         {item.icon}
                                     </span>
                                     <span className="truncate">{item.label}</span>
-                                    <span className="font-mono text-[10px] text-muted">{item.hint}</span>
+                                    <span className="text-xs text-muted">{item.hint}</span>
                                 </div>
                             </div>
                         );
                     })}
                     {matches.length === 0 && <p className="px-3.5 py-4 text-xs text-muted">{copy.noMatch}</p>}
                 </div>
-                <div className="flex gap-3 border-t border-hair px-3.5 py-2 font-mono text-[10px] text-muted">
+                <div className="flex gap-3 border-t border-hair px-3.5 py-2 text-xs text-muted">
                     <span>↑↓ {copy.hints.move}</span>
                     <span>↵ {copy.hints.run}</span>
                     <span>esc {copy.hints.close}</span>
