@@ -87,7 +87,7 @@ describe('TodoistTaskSource', () => {
 
             const tasks = await source.fetchTasks(tokens);
 
-            expect(mockHttp.get).toHaveBeenCalledWith('/tasks', {
+            expect(mockHttp.get).toHaveBeenCalledWith('/tasks?limit=200', {
                 Authorization: 'Bearer test_access_token',
             });
             expect(tasks).toHaveLength(1);
@@ -104,6 +104,33 @@ describe('TodoistTaskSource', () => {
             });
             expect(tasks[0].due).toMatchObject({ timezone: 'America/New_York', recurrence: null });
             expect(tasks[0].due?.date).toBeInstanceOf(Date);
+        });
+
+        it('follows the cursor until every page is read', async () => {
+            const pages = [
+                { results: [{ ...makeTodoistTask({ priority: 1 }), id: 'a' }], next_cursor: 'page2.sig+/=' },
+                { results: [{ ...makeTodoistTask({ priority: 1 }), id: 'b' }], next_cursor: 'page3.sig' },
+                { results: [{ ...makeTodoistTask({ priority: 1 }), id: 'c' }], next_cursor: null },
+            ];
+
+            for (const page of pages) mockHttp.get.mockResolvedValueOnce(page);
+
+            const tasks = await source.fetchTasks(tokens);
+
+            expect(tasks.map((t) => t.sourceId)).toEqual(['a', 'b', 'c']);
+            expect(mockHttp.get.mock.calls.map(([path]: [string]) => path)).toEqual([
+                '/tasks?limit=200',
+                '/tasks?limit=200&cursor=page2.sig%2B%2F%3D',
+                '/tasks?limit=200&cursor=page3.sig',
+            ]);
+        });
+
+        it('fails instead of returning a partial list when a later page fails', async () => {
+            mockHttp.get
+                .mockResolvedValueOnce({ results: [makeTodoistTask({ priority: 1 })], next_cursor: 'page2.sig' })
+                .mockRejectedValueOnce(new ExternalServiceError('Todoist unavailable'));
+
+            await expect(source.fetchTasks(tokens)).rejects.toThrow(ExternalServiceError);
         });
 
         it('maps recurring due dates to RRULE recurrence string', async () => {
