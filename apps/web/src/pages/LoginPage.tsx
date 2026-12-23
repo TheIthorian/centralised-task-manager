@@ -1,77 +1,71 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router';
-import { useAuth } from '../auth/AuthContext.js';
-import { getErrorMessage } from '../api/error-message.js';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, Input } from '@ctm/ui';
+import { getErrorMessage } from '../api/error-message.js';
+import { useAuth } from '../auth/AuthContext.js';
+import { FormError } from '../components/FormError.js';
+import { CentredPage } from '../components/layout/CentredPage.js';
 
-/** Full-page login form on yellow background. */
+/** Sign in, then carry on to wherever the reader was headed. */
 export function LoginPage(): React.JSX.Element {
+    const { t } = useTranslation();
     const { login } = useAuth();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const returnTo = searchParams.get('return') ?? '/tasks';
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
+    const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async (e: FormEvent): Promise<void> => {
-        e.preventDefault();
-        setError('');
+    const handleSubmit = async (event: FormEvent): Promise<void> => {
+        event.preventDefault();
+        setError(null);
         setLoading(true);
 
         try {
             await login(email, password);
-            await navigate(returnTo);
-        } catch (error) {
-            setError(getErrorMessage(error, 'Invalid email or password.'));
+            await navigate(searchParams.get('return') ?? '/');
+        } catch (cause) {
+            setError(getErrorMessage(cause, t('auth.signIn.failed')));
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="min-h-dvh flex items-center justify-center p-4">
-            <div className="w-full max-w-sm bg-panel border border-line p-8 rounded-ctm">
-                <h1 className="text-3xl font-semibold tracking-tight text-fg mb-6">
-                    CTM Login
-                </h1>
-
-                {error && (
-                    <div className="border border-warn bg-warn-bg p-3 mb-4 rounded-ctm">
-                        <p className="text-warn font-medium text-sm">{error}</p>
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                    <Input
-                        label="Email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        autoComplete="email"
-                    />
-                    <Input
-                        label="Password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        autoComplete="current-password"
-                    />
-                    <Button type="submit" disabled={loading} className="w-full mt-2">
-                        {loading ? 'Logging in…' : 'Login'}
-                    </Button>
-                </form>
-
-                <p className="mt-4 text-center text-sm font-medium text-fg">
-                    No account?{' '}
-                    <Link to="/register" className="underline font-semibold">
-                        Register →
-                    </Link>
-                </p>
-            </div>
-        </div>
+        <CentredPage title={t('auth.signIn.title')}>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <Input
+                    label={t('auth.email')}
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    autoComplete="email"
+                />
+                <Input
+                    label={t('auth.password')}
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    autoComplete="current-password"
+                />
+                <FormError message={error} />
+                <Button type="submit" disabled={loading}>
+                    {loading ? t('auth.signIn.pending') : t('auth.signIn.action')}
+                </Button>
+            </form>
+            <p className="text-sm text-muted">
+                {t('auth.signIn.noAccount')}{' '}
+                <Link
+                    to="/register"
+                    className="font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                    {t('auth.register.link')}
+                </Link>
+            </p>
+        </CentredPage>
     );
 }

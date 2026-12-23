@@ -306,8 +306,6 @@
         "logoAlt": "Logo declared by {{name}}",
         "verified": "Verified",
         "unverified": "Unverified",
-        "verifiedTitle": "We've confirmed this app's identity.",
-        "unverifiedTitle": "We haven't confirmed this app's identity. Revoke the app if you do not recognise it.",
         "declared": {
             "unverifiedLabel": "The app supplied these details itself.",
             "website": "Website",
@@ -315,10 +313,16 @@
             "privacy": "Privacy",
             "contact": "Contact",
             "softwareId": "Software ID"
-        }
+        },
+        "unverifiedHint": "We have not confirmed who publishes this app. Revoke it if you do not recognise it.",
+        "since": "Approved {{date}}",
+        "revoke": "Revoke",
+        "revokeApp": "Revoke {{name}}",
+        "confirm": "Revoke access",
+        "revoking": "Revoking…",
+        "confirmBody": "{{name}} will lose access to your account."
     },
     "notifications": {
-        "connect": "Connect →",
         "panel": {
             "title": "Notifications",
             "unreadCount_one": "{{count}} unread",
@@ -329,22 +333,47 @@
             "openWithUnread_one": "Notifications, {{count}} unread",
             "openWithUnread_other": "Notifications, {{count}} unread"
         },
-        "saveFailed": {
-            "title": "Not saved",
-            "body": "Your preferences did not reach the server. Try again."
+        "title": "Notifications",
+        "description": "Choose what Central tells you about, and where.",
+        "loadFailed": "Could not load your preferences",
+        "typeHeading": "Tell me about",
+        "channels": {
+            "inApp": "In Central",
+            "discord": "Discord"
+        },
+        "toggle": "{{type}}, {{channel}}",
+        "discordHint": "Want these in Discord?",
+        "connectDiscord": "Connect Discord",
+        "types": {
+            "reminder": {
+                "title": "Reminders",
+                "body": "The ones you set on a task."
+            },
+            "upcomingDeadline": {
+                "title": "Upcoming deadlines",
+                "body": "Tasks that are due soon."
+            },
+            "dailySummary": {
+                "title": "Daily summary",
+                "body": "What is due today."
+            },
+            "connectorReconnect": {
+                "title": "Lost connections",
+                "body": "An account needs you to sign in again."
+            }
         }
     },
     "oauth": {
         "consent": {
             "requestingAccess": "{{app}} is requesting access",
             "requestingAccessUnnamed": "An app is requesting access",
-            "title": "Authorise CTM",
+            "title": "Allow access to Central",
             "signedInAs": "Signed in as {{email}}",
-            "permissions": "Permissions requested",
-            "required": "{{scope}} · Required",
-            "submit": "Authorise →",
-            "submitting": "Authorising…",
-            "redirectNote": "You'll be redirected back to the requesting app after authorising.",
+            "permissions": "It will be able to",
+            "required": "Always included",
+            "submit": "Allow access",
+            "submitting": "Allowing…",
+            "redirectNote": "You will go back to the app afterwards.",
             "sessionExpired": "Session expired. Please refresh and try again.",
             "failed": "Something went wrong. Please try again.",
             "unverified": {
@@ -524,6 +553,89 @@
             "cursor": "Cursor asks you to confirm, then to sign in.",
             "vscode": "VS Code asks you to confirm, then to sign in.",
             "chatgpt": "Copies the address and opens ChatGPT. Add a connector and paste it."
+        },
+        "title": "Assistants and apps",
+        "description": "Let Claude or another assistant read and manage your tasks. Each one asks for your approval first.",
+        "withAccess": "Apps with access",
+        "none": "No apps have access.",
+        "loadFailed": "Could not load your apps"
+    },
+    "auth": {
+        "name": "Name",
+        "email": "Email",
+        "password": "Password",
+        "confirmPassword": "Confirm password",
+        "signIn": {
+            "title": "Sign in",
+            "action": "Sign in",
+            "pending": "Signing in…",
+            "failed": "That email and password do not match.",
+            "noAccount": "New here?",
+            "link": "Sign in"
+        },
+        "register": {
+            "title": "Create your account",
+            "description": "Then connect the apps your tasks are in.",
+            "action": "Create account",
+            "pending": "Creating account…",
+            "mismatch": "The passwords do not match.",
+            "failed": "Could not create the account. The email may already be in use.",
+            "haveAccount": "Already have an account?",
+            "link": "Create an account"
+        }
+    },
+    "notFound": {
+        "title": "Page not found",
+        "body": "The link may be old, or the address mistyped.",
+        "back": "Go back"
+    },
+    "crash": {
+        "page": "Reload the page, or go back to your tasks.",
+        "section": "This part of the page stopped working.",
+        "reload": "Reload",
+        "details": "Error details"
+    },
+    "account": {
+        "title": "Account and data",
+        "saved": "Account updated",
+        "currentPassword": "Current password",
+        "newPassword": "New password",
+        "passwordHint": "Leave both password fields empty to keep the one you have.",
+        "signOut": {
+            "title": "Sign out",
+            "action": "Sign out"
+        },
+        "delete": {
+            "title": "Delete account",
+            "body": "This permanently deletes your account and everything in it. It cannot be undone.",
+            "action": "Delete account",
+            "typeEmail": "Type your email to confirm",
+            "confirm": "Delete permanently",
+            "pending": "Deleting…"
+        }
+    },
+    "data": {
+        "export": {
+            "title": "Export your data",
+            "body": "Your tasks, notifications and profile, as JSON.",
+            "action": "Export data",
+            "pending": "Exporting…",
+            "done_one": "Downloaded {{count}} file.",
+            "done_other": "Downloaded {{count}} files."
+        },
+        "import": {
+            "title": "Import tasks",
+            "body": "Bring tasks back from an export.",
+            "files": "Export files",
+            "conflict": "If a task already exists",
+            "ignore": "Keep the one in Central",
+            "replace": "Replace it",
+            "action": "Import",
+            "pending": "Importing…",
+            "done_one": "Imported {{count}} task.",
+            "done_other": "Imported {{count}} tasks.",
+            "skipped_one": "Skipped {{count}} task.",
+            "skipped_other": "Skipped {{count}} tasks."
         }
     }
 }

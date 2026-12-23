@@ -1,4 +1,5 @@
 ---
+import copy from '../copy.json';
 import '../styles/global.css';
 
 interface Props {
@@ -7,8 +8,8 @@ interface Props {
 }
 
 const {
-  title = 'CTM — Centralised Task Manager',
-  description = 'Connect Todoist, Google Tasks, and more. Manage all your tasks from a single dashboard, CLI, or AI agent.',
+  title = copy.meta.title,
+  description = copy.meta.description,
 } = Astro.props;
 ---
 

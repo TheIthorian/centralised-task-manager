@@ -1,26 +1,30 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, Link } from 'react-router';
-import { useAuth } from '../auth/AuthContext.js';
-import { getErrorMessage } from '../api/error-message.js';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
 import { Button, Input } from '@ctm/ui';
+import { getErrorMessage } from '../api/error-message.js';
+import { useAuth } from '../auth/AuthContext.js';
+import { FormError } from '../components/FormError.js';
+import { CentredPage } from '../components/layout/CentredPage.js';
 
-/** Full-page registration form. Auto-logs in on success. */
+/** Create an account and go straight in. */
 export function RegisterPage(): React.JSX.Element {
+    const { t } = useTranslation();
     const { register } = useAuth();
     const navigate = useNavigate();
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
-    const [error, setError] = useState('');
+    const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
-    const handleSubmit = async (e: FormEvent): Promise<void> => {
-        e.preventDefault();
-        setError('');
+    const handleSubmit = async (event: FormEvent): Promise<void> => {
+        event.preventDefault();
+        setError(null);
 
         if (password !== confirm) {
-            setError('Passwords do not match.');
+            setError(t('auth.register.mismatch'));
 
             return;
         }
@@ -29,72 +33,63 @@ export function RegisterPage(): React.JSX.Element {
 
         try {
             await register(name, email, password);
-            await navigate('/tasks');
-        } catch (error) {
-            setError(getErrorMessage(error, 'Registration failed. Email may already be taken.'));
+            await navigate('/');
+        } catch (cause) {
+            setError(getErrorMessage(cause, t('auth.register.failed')));
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="min-h-dvh flex items-center justify-center p-4">
-            <div className="w-full max-w-sm bg-panel border border-line p-8 rounded-ctm">
-                <h1 className="text-3xl font-semibold tracking-tight text-fg mb-6">
-                    Create Account
-                </h1>
-
-                {error && (
-                    <div className="border border-warn bg-warn-bg p-3 mb-4 rounded-ctm">
-                        <p className="text-warn font-medium text-sm">{error}</p>
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                    <Input
-                        label="Name"
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                        autoComplete="name"
-                    />
-                    <Input
-                        label="Email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        autoComplete="email"
-                    />
-                    <Input
-                        label="Password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        autoComplete="new-password"
-                    />
-                    <Input
-                        label="Confirm Password"
-                        type="password"
-                        value={confirm}
-                        onChange={(e) => setConfirm(e.target.value)}
-                        required
-                        autoComplete="new-password"
-                    />
-                    <Button type="submit" disabled={loading} className="w-full mt-2">
-                        {loading ? 'Creating…' : 'Create Account'}
-                    </Button>
-                </form>
-
-                <p className="mt-4 text-center text-sm font-medium text-fg">
-                    Have an account?{' '}
-                    <Link to="/login" className="underline font-semibold">
-                        Login →
-                    </Link>
-                </p>
-            </div>
-        </div>
+        <CentredPage title={t('auth.register.title')} description={t('auth.register.description')}>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <Input
+                    label={t('auth.name')}
+                    type="text"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                    autoComplete="name"
+                />
+                <Input
+                    label={t('auth.email')}
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    autoComplete="email"
+                />
+                <Input
+                    label={t('auth.password')}
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    autoComplete="new-password"
+                />
+                <Input
+                    label={t('auth.confirmPassword')}
+                    type="password"
+                    value={confirm}
+                    onChange={(event) => setConfirm(event.target.value)}
+                    required
+                    autoComplete="new-password"
+                />
+                <FormError message={error} />
+                <Button type="submit" disabled={loading}>
+                    {loading ? t('auth.register.pending') : t('auth.register.action')}
+                </Button>
+            </form>
+            <p className="text-sm text-muted">
+                {t('auth.register.haveAccount')}{' '}
+                <Link
+                    to="/login"
+                    className="font-medium text-accent underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                    {t('auth.signIn.link')}
+                </Link>
+            </p>
+        </CentredPage>
     );
 }

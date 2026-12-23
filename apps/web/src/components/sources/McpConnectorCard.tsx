@@ -55,7 +55,7 @@ export function McpConnectorCard({ mcpUrl }: McpConnectorCardProps): React.JSX.E
                 <Button onClick={() => void add()}>{t('apps.addTo', { name: client?.label })}</Button>
                 <code
                     data-testid="mcp-url"
-                    className="min-w-0 max-w-full truncate rounded-ctm bg-segment px-3 py-2 font-mono text-[13px] text-fg"
+                    className="min-w-0 max-w-full truncate rounded-ctm bg-nav-on-bg px-3 py-2 font-mono text-[13px] text-fg"
                 >
                     {mcpUrl}
                 </code>
