@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { t } from 'i18next';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProfilePage } from './ProfilePage.js';
-import { DensityProvider } from '../theme/DensityContext.js';
-import { ThemeProvider } from '../theme/ThemeContext.js';
+import { ToastProvider } from '../toast/ToastContext.js';
 
 // Mock AuthContext
 const mockLogout = vi.fn();
@@ -26,12 +26,9 @@ vi.mock('../auth/AuthContext.js', () => ({
 function wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    // The page carries the appearance controls, so it needs the display-preference providers.
     return (
         <QueryClientProvider client={qc}>
-            <ThemeProvider>
-                <DensityProvider>{children}</DensityProvider>
-            </ThemeProvider>
+            <ToastProvider>{children}</ToastProvider>
         </QueryClientProvider>
     );
 }
@@ -53,7 +50,7 @@ describe('ProfilePage', () => {
         const emailInput = screen.getByDisplayValue('test@example.com');
         await userEvent.clear(emailInput);
         await userEvent.type(emailInput, 'new@example.com');
-        await userEvent.click(screen.getByRole('button', { name: /save/i }));
+        await userEvent.click(screen.getByRole('button', { name: t('common.save') }));
 
         await waitFor(() => {
             expect(mockApi.updateMe).toHaveBeenCalledWith({
@@ -65,11 +62,11 @@ describe('ProfilePage', () => {
     it('requires typed email confirmation before deleting account', async () => {
         render(<ProfilePage />, { wrapper });
 
-        const deleteBtn = screen.getByRole('button', { name: /delete account/i });
+        const deleteBtn = screen.getByRole('button', { name: t('account.delete.action') });
         await userEvent.click(deleteBtn);
 
         // Confirmation input should appear
-        expect(screen.getByPlaceholderText(/type your email/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(t('account.delete.typeEmail'))).toBeInTheDocument();
         // delete should NOT have been called yet
         expect(mockApi.deleteMe).not.toHaveBeenCalled();
     });
@@ -78,11 +75,11 @@ describe('ProfilePage', () => {
         mockApi.deleteMe.mockResolvedValue(undefined);
         render(<ProfilePage />, { wrapper });
 
-        await userEvent.click(screen.getByRole('button', { name: /delete account/i }));
+        await userEvent.click(screen.getByRole('button', { name: t('account.delete.action') }));
 
-        const confirmInput = screen.getByPlaceholderText(/type your email/i);
+        const confirmInput = screen.getByLabelText(t('account.delete.typeEmail'));
         await userEvent.type(confirmInput, 'test@example.com');
-        await userEvent.click(screen.getByRole('button', { name: /confirm delete/i }));
+        await userEvent.click(screen.getByRole('button', { name: t('account.delete.confirm') }));
 
         await waitFor(() => {
             expect(mockApi.deleteMe).toHaveBeenCalled();

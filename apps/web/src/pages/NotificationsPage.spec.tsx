@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { t } from 'i18next';
+import { axe } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -18,14 +20,8 @@ const mockApi = {
     updateNotificationPreferences: vi.fn(),
 };
 
-const mockShowToast = vi.fn();
-
 vi.mock('../auth/AuthContext.js', () => ({
     useAuth: () => ({ api: mockApi }),
-}));
-
-vi.mock('../toast/ToastContext.js', () => ({
-    useToast: () => ({ showToast: mockShowToast }),
 }));
 
 function wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -44,80 +40,60 @@ describe('NotificationsPage', () => {
         mockApi.listConnectors.mockResolvedValue([{ source: 'discord', accounts: [] }]);
     });
 
-    it('renders all notification type rows', async () => {
-        render(<NotificationsPage />, { wrapper });
-        await waitFor(() => {
-            expect(screen.getByText('Connector Reconnect')).toBeInTheDocument();
-            expect(screen.getByText('Daily Summary')).toBeInTheDocument();
-            expect(screen.getByText('Reminder')).toBeInTheDocument();
-            expect(screen.getByText('Upcoming Deadline')).toBeInTheDocument();
+    const reminderInApp = (): Promise<HTMLElement> =>
+        screen.findByRole('checkbox', {
+            name: t('notifications.toggle', {
+                type: t('notifications.types.reminder.title'),
+                channel: t('notifications.channels.inApp'),
+            }),
         });
+
+    it('offers every notification type on the channels that deliver', async () => {
+        const { container } = render(<NotificationsPage />, { wrapper });
+
+        await reminderInApp();
+        expect(screen.getAllByRole('checkbox')).toHaveLength(8);
+        expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+        expect(await axe(container)).toHaveNoViolations();
     });
 
-    it('renders column headers', async () => {
+    it('holds Discord back and links to connecting it until it is connected', async () => {
         render(<NotificationsPage />, { wrapper });
-        await waitFor(() => {
-            expect(screen.getByText('In-App')).toBeInTheDocument();
-            expect(screen.getByText('Email')).toBeInTheDocument();
-        });
+
+        expect(await screen.findByRole('link', { name: t('notifications.connectDiscord') })).toHaveAttribute(
+            'href',
+            '/settings/connectors',
+        );
+        expect((await screen.findAllByRole('checkbox')).filter((box) => box.hasAttribute('disabled'))).toHaveLength(4);
     });
 
-    it('shows Connect link when discord not connected', async () => {
-        render(<NotificationsPage />, { wrapper });
-        await waitFor(() => {
-            expect(screen.getByRole('link', { name: /connect/i })).toBeInTheDocument();
-        });
-    });
-
-    it('calls updateNotificationPreferences on toggle', async () => {
+    it('saves a change to one channel of one type', async () => {
         mockApi.updateNotificationPreferences.mockResolvedValue({
             ...mockPrefs,
             reminder: { inApp: true, discord: false, email: false },
         });
         render(<NotificationsPage />, { wrapper });
 
-        await waitFor(() => screen.getByText('Reminder'));
+        await userEvent.click(await reminderInApp());
 
-        const reminderInAppCheckbox = screen.getByRole('checkbox', {
-            name: /reminder via inApp/i,
-        });
-        await userEvent.click(reminderInAppCheckbox);
-
-        await waitFor(() => {
-            expect(mockApi.updateNotificationPreferences).toHaveBeenCalledWith({
-                dto: { reminder: { inApp: true } },
-            });
-        });
+        expect(mockApi.updateNotificationPreferences).toHaveBeenCalledWith({ dto: { reminder: { inApp: true } } });
+        await waitFor(async () => expect(await reminderInApp()).toBeChecked());
     });
 
-    it('shows error message when preferences fail to load', async () => {
+    it('says when preferences could not be loaded', async () => {
         mockApi.getNotificationPreferences.mockRejectedValue(new Error('Network error'));
         render(<NotificationsPage />, { wrapper });
-        await waitFor(() => {
-            expect(screen.getByText(/failed to load/i)).toBeInTheDocument();
-        });
+
+        expect(await screen.findByText(t('notifications.loadFailed'))).toBeInTheDocument();
     });
 
     it('says the write did not land, and leaves the control showing the saved state', async () => {
         mockApi.updateNotificationPreferences.mockRejectedValue(new Error('Save failed'));
         render(<NotificationsPage />, { wrapper });
 
-        await waitFor(() => screen.getByText('Reminder'));
+        await userEvent.click(await reminderInApp());
 
-        const reminderInAppCheckbox = screen.getByRole('checkbox', {
-            name: /reminder via inApp/i,
-        });
-        await userEvent.click(reminderInAppCheckbox);
-
-        await waitFor(() => {
-            expect(mockShowToast).toHaveBeenCalledWith({
-                title: 'Not saved',
-                description: 'Your preferences did not reach the server. Try again.',
-            });
-        });
-
-        // The control never moved: it renders the server's state, so a failed write has
-        // nothing to roll back.
-        expect(reminderInAppCheckbox).toHaveAttribute('aria-checked', 'false');
+        expect(await screen.findByText(t('errors.notSaved'))).toBeInTheDocument();
+        expect(await reminderInApp()).not.toBeChecked();
     });
 });

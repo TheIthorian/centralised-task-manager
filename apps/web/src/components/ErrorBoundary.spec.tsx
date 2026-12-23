@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { t } from 'i18next';
 import { ErrorBoundary } from './ErrorBoundary.js';
 
 function Bomb({ shouldThrow }: { shouldThrow: boolean }): React.JSX.Element {
@@ -32,7 +33,7 @@ describe('ErrorBoundary', () => {
                 <Bomb shouldThrow={true} />
             </ErrorBoundary>,
         );
-        expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: t('errors.generic') })).toBeInTheDocument();
     });
 
     it('renders custom fallback when provided', () => {
@@ -50,6 +51,6 @@ describe('ErrorBoundary', () => {
                 <Bomb shouldThrow={true} />
             </ErrorBoundary>,
         );
-        expect(screen.getByRole('button', { name: /reload/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: t('crash.reload') })).toBeInTheDocument();
     });
 });

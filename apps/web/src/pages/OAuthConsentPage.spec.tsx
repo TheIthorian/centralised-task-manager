@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { t } from 'i18next';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { OAuthClientInfoDto } from '@ctm/api-client';
 import { OAuthConsentPage } from './OAuthConsentPage.js';
@@ -41,7 +42,7 @@ describe('OAuthConsentPage', () => {
         renderConsentPage(
             '?scope=tasks:read+tasks:write&redirect_uri=http://localhost:4000/cb&code_challenge=abc&response_type=code',
         );
-        expect(screen.getByText(/requesting access/i)).toBeInTheDocument();
+        expect(screen.getByText(t('oauth.consent.requestingAccessUnnamed'))).toBeInTheDocument();
     });
 
     it('shows the signed-in user email', () => {
@@ -55,26 +56,26 @@ describe('OAuthConsentPage', () => {
         renderConsentPage(
             '?scope=tasks:read+tasks:write+notifications:read&redirect_uri=http://localhost:4000/cb&code_challenge=abc&response_type=code',
         );
-        expect(screen.getByText('Tasks')).toBeInTheDocument();
-        expect(screen.getByText('Notifications')).toBeInTheDocument();
-        expect(screen.getByText('Read tasks')).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: t('oauth.consent.resources.tasks') })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: t('oauth.consent.resources.notifications') })).toBeInTheDocument();
+        expect(screen.getByRole('checkbox', { name: t('oauth.consent.scopes.tasks_read') })).toBeInTheDocument();
     });
 
     it('renders openid as locked/required', () => {
         renderConsentPage(
             '?scope=openid+tasks:read&redirect_uri=http://localhost:4000/cb&code_challenge=abc&response_type=code',
         );
-        expect(screen.getByText(/required/i)).toBeInTheDocument();
+        expect(screen.getByText(t('oauth.consent.required'))).toBeInTheDocument();
     });
 
     it('allows toggling a scope off', () => {
         renderConsentPage(
             '?scope=tasks:read+tasks:write&redirect_uri=http://localhost:4000/cb&code_challenge=abc&response_type=code',
         );
-        const writeCheckbox = screen.getByRole('checkbox', { name: /create & manage tasks/i });
-        expect(writeCheckbox).toHaveAttribute('aria-checked', 'true');
+        const writeCheckbox = screen.getByRole('checkbox', { name: t('oauth.consent.scopes.tasks_write') });
+        expect(writeCheckbox).toBeChecked();
         fireEvent.click(writeCheckbox);
-        expect(writeCheckbox).toHaveAttribute('aria-checked', 'false');
+        expect(writeCheckbox).not.toBeChecked();
     });
 
     it('does not render email or password fields', () => {
@@ -90,8 +91,8 @@ describe('OAuthConsentPage', () => {
         renderConsentPage(
             '?scope=tasks:read&redirect_uri=http://localhost:4000/cb&code_challenge=abc&response_type=code',
         );
-        fireEvent.click(screen.getByRole('button', { name: /authorise/i }));
-        await waitFor(() => expect(screen.getByText(/session expired/i)).toBeInTheDocument());
+        fireEvent.click(screen.getByRole('button', { name: t('oauth.consent.submit') }));
+        await waitFor(() => expect(screen.getByText(t('oauth.consent.sessionExpired'))).toBeInTheDocument());
     });
 
     it('redirects browser on successful authorisation', async () => {
@@ -107,7 +108,7 @@ describe('OAuthConsentPage', () => {
         renderConsentPage(
             '?scope=tasks:read&redirect_uri=http://localhost:4000/cb&code_challenge=abc&response_type=code',
         );
-        fireEvent.click(screen.getByRole('button', { name: /authorise/i }));
+        fireEvent.click(screen.getByRole('button', { name: t('oauth.consent.submit') }));
 
         await waitFor(() => expect(assignSpy).toHaveBeenCalledWith('http://localhost:4000/cb?code=abc123'));
     });
@@ -126,7 +127,7 @@ describe('OAuthConsentPage', () => {
 
             renderConsentPage(baseSearch);
 
-            expect(await screen.findByText(/unverified app/i)).toBeInTheDocument();
+            expect(await screen.findByText(t('oauth.consent.unverified.title'))).toBeInTheDocument();
             expect(screen.getByText('tasks-officiaI.example.com')).toBeInTheDocument();
         });
 
@@ -140,7 +141,7 @@ describe('OAuthConsentPage', () => {
 
             renderConsentPage(baseSearch);
 
-            expect(await screen.findByText(/claude is requesting access/i)).toBeInTheDocument();
+            expect(await screen.findByText(t('oauth.consent.requestingAccess', { app: 'Claude' }))).toBeInTheDocument();
         });
 
         it('shows no warning for a client this server vouches for', async () => {
@@ -153,8 +154,8 @@ describe('OAuthConsentPage', () => {
 
             renderConsentPage(baseSearch);
 
-            await screen.findByText(/ctm mcp server is requesting access/i);
-            expect(screen.queryByText(/unverified app/i)).not.toBeInTheDocument();
+            await screen.findByText(t('oauth.consent.requestingAccess', { app: 'CTM MCP Server' }));
+            expect(screen.queryByText(t('oauth.consent.unverified.title'))).not.toBeInTheDocument();
         });
 
         it('stays usable when the client lookup fails', async () => {
@@ -163,8 +164,8 @@ describe('OAuthConsentPage', () => {
             renderConsentPage(baseSearch);
 
             await waitFor(() => expect(mockApi.getOAuthClientInfo).toHaveBeenCalled());
-            expect(screen.getByRole('button', { name: /authorise/i })).toBeEnabled();
-            expect(screen.queryByText(/unverified app/i)).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: t('oauth.consent.submit') })).toBeEnabled();
+            expect(screen.queryByText(t('oauth.consent.unverified.title'))).not.toBeInTheDocument();
         });
 
         it('does not look up a client when the request carries no client_id', () => {
@@ -173,7 +174,7 @@ describe('OAuthConsentPage', () => {
             );
 
             expect(mockApi.getOAuthClientInfo).not.toHaveBeenCalled();
-            expect(screen.getByText(/an app is requesting access/i)).toBeInTheDocument();
+            expect(screen.getByText(t('oauth.consent.requestingAccessUnnamed'))).toBeInTheDocument();
         });
     });
 });
