@@ -50,45 +50,38 @@ export type RegisterClientOutput = {
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost']);
 
-const WEB_SCHEMES = new Set(['http:', 'https:']);
-
 /**
  * Returns true if requestedUri is permitted by the registered list.
- * For loopback hosts (127.0.0.1, ::1, localhost) the port is ignored per RFC 8252 §7.3.
- * All other URIs require an exact match.
+ *
+ * URIs match exactly, path and query included (RFC 9700 §2.1). For loopback hosts (127.0.0.1, ::1,
+ * localhost) the port is ignored per RFC 8252 §7.3, and a registration naming only the host permits
+ * any path on it.
  */
 export function isRedirectUriPermitted(registeredUris: string[], requestedUri: string): boolean {
-    let requested: URL;
+    if (!URL.canParse(requestedUri)) return false;
 
-    try {
-        requested = new URL(requestedUri);
-    } catch {
-        return false;
+    const requested = new URL(requestedUri);
+    const permitted = new Set([comparableHref(requestedUri)]);
+
+    if (LOOPBACK_HOSTS.has(requested.hostname)) {
+        requested.port = '';
+
+        // Native clients register a bare loopback host and then listen on a path of their choosing.
+        // Any local process can already claim the port, so the path protects nothing here.
+        requested.pathname = '/';
+        permitted.add(requested.href);
     }
 
-    const isLoopback = LOOPBACK_HOSTS.has(requested.hostname);
+    return registeredUris.some((registered) => URL.canParse(registered) && permitted.has(comparableHref(registered)));
+}
 
-    return registeredUris.some((registered) => {
-        let reg: URL;
+/** Normalised form of a redirect URI, without the port when its host is loopback. */
+function comparableHref(uri: string): string {
+    const url = new URL(uri);
 
-        try {
-            reg = new URL(registered);
-        } catch {
-            return false;
-        }
+    if (LOOPBACK_HOSTS.has(url.hostname)) url.port = '';
 
-        if (reg.protocol !== requested.protocol) return false;
-
-        // A private-use scheme carries no authority to anchor the comparison: `myapp:/a` and
-        // `myapp:/b` differ only in their path, so the whole URI has to match.
-        if (!WEB_SCHEMES.has(requested.protocol)) return reg.href === requested.href;
-
-        if (reg.hostname !== requested.hostname) return false;
-
-        if (!isLoopback && reg.port !== requested.port) return false;
-
-        return true;
-    });
+    return url.href;
 }
 
 /** How long an unused dynamically registered client is kept before it is reaped. */

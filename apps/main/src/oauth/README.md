@@ -25,6 +25,16 @@ decides which without the caller having to care:
 `GET /.well-known/oauth-authorization-server` advertises the middle option through
 `client_id_metadata_document_supported`, which is how a client knows it need not register at all.
 
+## Redirect URI matching
+
+A `redirect_uri` must equal a registered one, path and query included (RFC 9700 §2.1). Two
+allowances apply to `127.0.0.1`, `[::1]` and `localhost` only:
+
+- The port is ignored, since a native app listens on whichever port is free (RFC 8252 §7.3).
+- A registration naming only the host, such as `http://127.0.0.1`, permits any path on that host
+  but no query. Clients that register this way pick their callback path at run time and cannot be
+  migrated, because the path was never recorded.
+
 ## Verification
 
 `ClientTrustService` decides whether this server vouches for a client's identity, and the consent

@@ -14,6 +14,7 @@ import {
 import { AuthorizedAppsService } from './authorized-apps.service.js';
 import { FIRST_PARTY_CLIENT } from '../rate-limit/principal-resolver.js';
 import { CLI_CLIENT_ID } from './first-party-clients.js';
+import { isRedirectUriPermitted } from './oauth-client.service.js';
 
 describe('First-party OAuth clients', () => {
     let app: NestFastifyApplication;
@@ -50,13 +51,11 @@ describe('First-party OAuth clients', () => {
         expect(cli!.unusedExpiresAt).toBeUndefined();
     });
 
-    it('accepts the CLI loopback callback on any port', async () => {
-        const res = await app.inject({
-            method: 'GET',
-            url: `/oauth/authorize?response_type=code&client_id=${CLI_CLIENT_ID}&redirect_uri=${encodeURIComponent('http://127.0.0.1:53124/callback')}&code_challenge=${'a'.repeat(43)}&code_challenge_method=S256&scope=openid`,
-        });
+    it('accepts only the CLI callback path, on any loopback port', async () => {
+        const cli = await clients.findOne({ clientId: CLI_CLIENT_ID });
 
-        expect(res.statusCode).toBe(302);
+        expect(isRedirectUriPermitted(cli!.redirectUris, 'http://127.0.0.1:53124/callback')).toBe(true);
+        expect(isRedirectUriPermitted(cli!.redirectUris, 'http://127.0.0.1:53124/other')).toBe(false);
     });
 
     it('does not expose session tokens to authorized-app revocation', async () => {

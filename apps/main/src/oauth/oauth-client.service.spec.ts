@@ -25,17 +25,50 @@ describe('isRedirectUriPermitted', () => {
         );
     });
 
-    it('allows loopback 127.0.0.1 with any port', () => {
-        expect(isRedirectUriPermitted(['http://127.0.0.1'], 'http://127.0.0.1:52345/callback')).toBe(true);
+    it.each([
+        ['a different path', 'https://example.com/redirect'],
+        ['a path below the registered one', 'https://example.com/callback/evil'],
+        ['a trailing slash', 'https://example.com/callback/'],
+        ['an added query', 'https://example.com/callback?next=https://evil.example.com'],
+        ['added credentials', 'https://user@example.com/callback'],
+    ])('rejects a non-loopback URI with %s', (_name, requested) => {
+        expect(isRedirectUriPermitted(['https://example.com/callback'], requested)).toBe(false);
     });
 
-    it('allows loopback localhost with any port', () => {
-        expect(isRedirectUriPermitted(['http://localhost'], 'http://localhost:12345/callback')).toBe(true);
+    it('matches the registered query exactly', () => {
+        const registered = ['https://example.com/callback?tenant=a'];
+
+        expect(isRedirectUriPermitted(registered, 'https://example.com/callback?tenant=a')).toBe(true);
+        expect(isRedirectUriPermitted(registered, 'https://example.com/callback?tenant=b')).toBe(false);
+        expect(isRedirectUriPermitted(registered, 'https://example.com/callback')).toBe(false);
     });
 
-    it('allows loopback ::1 with any port', () => {
-        expect(isRedirectUriPermitted(['http://[::1]'], 'http://[::1]:9999/callback')).toBe(true);
+    it('does not extend the bare-host allowance to non-loopback hosts', () => {
+        expect(isRedirectUriPermitted(['https://example.com'], 'https://example.com/callback')).toBe(false);
     });
+
+    it.each(['127.0.0.1', 'localhost', '[::1]'])('ignores only the port for loopback host %s', (host) => {
+        const registered = [`http://${host}:8976/callback`];
+
+        expect(isRedirectUriPermitted(registered, `http://${host}:52345/callback`)).toBe(true);
+        expect(isRedirectUriPermitted(registered, `http://${host}/callback`)).toBe(true);
+        expect(isRedirectUriPermitted(registered, `http://${host}:8976/other`)).toBe(false);
+        expect(isRedirectUriPermitted(registered, `http://${host}:8976/callback?next=/other`)).toBe(false);
+    });
+
+    it('does not treat loopback hosts as interchangeable', () => {
+        expect(isRedirectUriPermitted(['http://127.0.0.1/callback'], 'http://localhost/callback')).toBe(false);
+    });
+
+    it.each(['127.0.0.1', 'localhost', '[::1]'])(
+        'allows any path, but no query, for a bare registration of loopback host %s',
+        (host) => {
+            const registered = [`http://${host}`];
+
+            expect(isRedirectUriPermitted(registered, `http://${host}:52345/callback`)).toBe(true);
+            expect(isRedirectUriPermitted(registered, `http://${host}:52345/callback?next=/other`)).toBe(false);
+        },
+    );
 
     it('rejects loopback URI with mismatched scheme', () => {
         expect(isRedirectUriPermitted(['http://127.0.0.1'], 'https://127.0.0.1:52345/callback')).toBe(false);
@@ -44,7 +77,7 @@ describe('isRedirectUriPermitted', () => {
     it('returns true if any registered URI matches', () => {
         expect(
             isRedirectUriPermitted(
-                ['https://example.com/callback', 'http://127.0.0.1'],
+                ['https://example.com/callback', 'http://127.0.0.1/callback'],
                 'http://127.0.0.1:9876/callback',
             ),
         ).toBe(true);
@@ -61,6 +94,7 @@ describe('isRedirectUriPermitted', () => {
 
     it('rejects a private-use scheme URI whose path differs from the registered one', () => {
         expect(isRedirectUriPermitted(['com.example.app:/oauth'], 'com.example.app:/stolen')).toBe(false);
+        expect(isRedirectUriPermitted(['com.example.app:/oauth'], 'com.example.app:/oauth?x=1')).toBe(false);
         expect(
             isRedirectUriPermitted(
                 ['cursor://anysphere.cursor-mcp/oauth/callback'],

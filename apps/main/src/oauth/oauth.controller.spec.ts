@@ -37,13 +37,16 @@ describe('OAuth endpoints', () => {
         await app.init();
         await app.getHttpAdapter().getInstance().ready();
 
-        await app
-            .get<Model<OAuthClientDocument>>(getModelToken(OAuthClient.name))
-            .updateOne(
-                { clientId: TEST_CLIENT_ID },
-                { $set: { clientName: 'Spec Client', redirectUris: ['http://localhost', 'http://127.0.0.1'] } },
-                { upsert: true },
-            );
+        await app.get<Model<OAuthClientDocument>>(getModelToken(OAuthClient.name)).updateOne(
+            { clientId: TEST_CLIENT_ID },
+            {
+                $set: {
+                    clientName: 'Spec Client',
+                    redirectUris: ['http://localhost/cb', 'http://localhost/callback'],
+                },
+            },
+            { upsert: true },
+        );
 
         await app.inject({ method: 'POST', url: '/auth/register', payload: { name: 'OAuth Tester', email, password } });
         const loginRes = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
@@ -427,7 +430,7 @@ describe('OAuth endpoints', () => {
                 url: '/.well-known/oauth-client',
                 payload: {
                     client_name: 'CTM CLI Test',
-                    redirect_uris: ['http://127.0.0.1'],
+                    redirect_uris: ['http://127.0.0.1/callback'],
                 },
             });
             expect(regRes.statusCode).toBe(201);
@@ -461,13 +464,38 @@ describe('OAuth endpoints', () => {
             expect(tokens).toHaveProperty('refresh_token');
         });
 
+        it.each([
+            ['another path', 'https://app.example.com/redirect'],
+            ['an added query', 'https://app.example.com/callback?next=https://evil.example.com'],
+        ])('issues no code to %s on the registered host', async (_name, redirectUri) => {
+            const regRes = await app.inject({
+                method: 'POST',
+                url: '/.well-known/oauth-client',
+                payload: { client_name: 'Exact Match Test', redirect_uris: ['https://app.example.com/callback'] },
+            });
+            const client = JSON.parse(regRes.body) as { client_id: string };
+            const challenge = makeCodeChallenge(makeCodeVerifier());
+            const query = `response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}&code_challenge_method=S256&scope=openid`;
+
+            for (const path of ['/oauth/authorize', '/oauth/authorize/deny']) {
+                const res = await app.inject({
+                    method: 'POST',
+                    url: `${path}?${query}`,
+                    headers: { authorization: `Bearer ${jwt}` },
+                });
+
+                expect(res.statusCode).toBe(400);
+                expect(res.headers['location']).toBeUndefined();
+            }
+        });
+
         it('rejects authorize when client_id is provided but redirect_uri is not permitted', async () => {
             const regRes = await app.inject({
                 method: 'POST',
                 url: '/.well-known/oauth-client',
                 payload: {
                     client_name: 'CTM CLI Test Strict',
-                    redirect_uris: ['http://127.0.0.1'],
+                    redirect_uris: ['http://127.0.0.1/callback'],
                 },
             });
             const client = JSON.parse(regRes.body) as { client_id: string };
