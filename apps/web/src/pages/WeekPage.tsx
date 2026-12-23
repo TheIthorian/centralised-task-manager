@@ -129,7 +129,9 @@ function WindowLanes({ windows }: { windows: WeekWindow[] }): React.JSX.Element 
                     >
                         <SourceMark source={task.source} />
                         <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                        <span className={clsx('shrink-0 text-[13px] font-normal text-muted', !continues && 'md:hidden')}>
+                        <span
+                            className={clsx('shrink-0 text-[13px] font-normal text-muted', !continues && 'md:hidden')}
+                        >
                             {t('week.until', { date: formatDay({ date: closes, locale: i18n.language }) })}
                         </span>
                     </button>
@@ -224,9 +226,7 @@ function WeekCard({ task, now }: { task: TaskDto; now: Date }): React.JSX.Elemen
             <span className="w-full break-words text-[13px] font-medium leading-snug text-fg">{task.title}</span>
             <span className="flex items-center gap-1.5 text-[13px] tabular-nums text-muted">
                 <SourceMark source={task.source} />
-                {timing.kind === 'time'
-                    ? formatTime({ date: timing.start, locale: i18n.language })
-                    : t('week.noTime')}
+                {timing.kind === 'time' ? formatTime({ date: timing.start, locale: i18n.language }) : t('week.noTime')}
             </span>
         </button>
     );

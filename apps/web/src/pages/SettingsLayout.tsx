@@ -15,15 +15,17 @@ export function SettingsLayout(): React.JSX.Element {
         <>
             <header className="sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-1 border-b border-hair bg-bg px-4 md:px-6">
                 {current && (
-                    <Link to="/settings" aria-label={t('settings.back')} className={`${ICON_BUTTON_CLASS} -ml-3 md:hidden`}>
+                    <Link
+                        to="/settings"
+                        aria-label={t('settings.back')}
+                        className={`${ICON_BUTTON_CLASS} -ml-3 md:hidden`}
+                    >
                         <Icon name="back" />
                     </Link>
                 )}
                 <h1 className="text-lg font-semibold tracking-tight text-fg">
                     <span className="hidden md:inline">{t('nav.settings')}</span>
-                    <span className="md:hidden">
-                        {current ? t(`settings.nav.${current.key}`) : t('nav.settings')}
-                    </span>
+                    <span className="md:hidden">{current ? t(`settings.nav.${current.key}`) : t('nav.settings')}</span>
                 </h1>
             </header>
             <Outlet />

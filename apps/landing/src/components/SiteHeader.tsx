@@ -10,8 +10,7 @@ const SECTIONS = [
     { href: '#data', label: copy.nav.data },
 ];
 
-const FOCUS =
-    'rounded-ctm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const FOCUS = 'rounded-ctm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 /** Name, section links and the way in for people who already have an account. */
 export default function SiteHeader(): React.ReactElement {

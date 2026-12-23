@@ -35,20 +35,20 @@ export function useAppCommands(): AppCommand[] {
     const now = useNow();
 
     return useMemo((): AppCommand[] => {
-        const go = (path: string): (() => void) => (): void => {
-            void navigate(path);
-        };
+        const go =
+            (path: string): (() => void) =>
+            (): void => {
+                void navigate(path);
+            };
 
-        const densityCommands = (Object.keys(DENSITY_LABEL_KEYS) as Density[]).map(
-            (level): AppCommand => ({
-                id: `density-${level}`,
-                group: 'do',
-                label: t(DENSITY_LABEL_KEYS[level]),
-                hint: level === density ? t('palette.commands.currentHint') : undefined,
-                keywords: 'density spacing rows',
-                run: () => setDensity(level),
-            }),
-        );
+        const densityCommands = (Object.keys(DENSITY_LABEL_KEYS) as Density[]).map((level): AppCommand => ({
+            id: `density-${level}`,
+            group: 'do',
+            label: t(DENSITY_LABEL_KEYS[level]),
+            hint: level === density ? t('palette.commands.currentHint') : undefined,
+            keywords: 'density spacing rows',
+            run: () => setDensity(level),
+        }));
 
         return [
             {
@@ -58,24 +58,20 @@ export function useAppCommands(): AppCommand[] {
                 keywords: 'add create',
                 run: () => setOverlay('newTask'),
             },
-            ...VIEW_ITEMS.map(
-                ({ key, path }): AppCommand => ({
-                    id: `view-${key}`,
-                    group: 'views',
-                    label: t(`nav.${key}`),
-                    run: go(path),
-                }),
-            ),
-            ...tasks.map(
-                (task): AppCommand => ({
-                    id: `task-${task.id}`,
-                    group: 'task',
-                    label: task.title,
-                    hint: formatDueLabel({ task, now, locale: i18n.language, t })?.label,
-                    keywords: task.description ?? undefined,
-                    run: () => select(task.id),
-                }),
-            ),
+            ...VIEW_ITEMS.map(({ key, path }): AppCommand => ({
+                id: `view-${key}`,
+                group: 'views',
+                label: t(`nav.${key}`),
+                run: go(path),
+            })),
+            ...tasks.map((task): AppCommand => ({
+                id: `task-${task.id}`,
+                group: 'task',
+                label: task.title,
+                hint: formatDueLabel({ task, now, locale: i18n.language, t })?.label,
+                keywords: task.description ?? undefined,
+                run: () => select(task.id),
+            })),
             {
                 id: 'acct-connectors',
                 group: 'acct',

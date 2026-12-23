@@ -38,11 +38,13 @@ export function ruleFor({ repeat, original }: { repeat: Repeat; original?: strin
  * yearly rules are followed: a mark on every day says nothing.
  */
 export function upcomingDays({ rule, from, until }: { rule: string; from: Date; until: Date }): Date[] {
-    const parts = new Map(rule.split(';').map((part): [string, string] => {
-        const [key = '', value = ''] = part.split('=');
+    const parts = new Map(
+        rule.split(';').map((part): [string, string] => {
+            const [key = '', value = ''] = part.split('=');
 
-        return [key, value];
-    }));
+            return [key, value];
+        }),
+    );
     const frequency = parts.get('FREQ');
     const interval = Math.max(1, Number(parts.get('INTERVAL') ?? 1) || 1);
 

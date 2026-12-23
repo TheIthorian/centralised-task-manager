@@ -41,7 +41,7 @@ export function ConnectionList({
                             source={connector.source}
                             account={account}
                             problem={problemOf({ account, health })}
-                            openCount={tasks?.filter((task) => belongsTo({ task, connector, account })).length}
+                            openCount={tasks && countOpen({ tasks, connector, account })}
                             selected={selectedId === account.connectionId}
                             onSelect={() => onSelect(account.connectionId)}
                         />
@@ -51,12 +51,13 @@ export function ConnectionList({
                     const source = getSourceLabel(connector.source);
 
                     return (
-                        <li key={connector.source} className="flex min-h-14 items-center gap-3.5 border-b border-hair px-3 py-2">
+                        <li
+                            key={connector.source}
+                            className="flex min-h-14 items-center gap-3.5 border-b border-hair px-3 py-2"
+                        >
                             <SourceIcon source={connector.source} />
                             <span className="min-w-0 flex-1 text-sm font-medium text-fg">
-                                {connector.accounts.length > 0
-                                    ? t('connections.another', { source })
-                                    : source}
+                                {connector.accounts.length > 0 ? t('connections.another', { source }) : source}
                             </span>
                             <Button
                                 variant="secondary"
@@ -127,16 +128,20 @@ function SourceIcon({ source }: { source: string }): React.JSX.Element | null {
     return brand && <BrandIcon brand={brand} size={20} />;
 }
 
-function belongsTo({
-    task,
+/** Open tasks from one account, or undefined where some tasks do not say which account they are from. */
+function countOpen({
+    tasks,
     connector,
     account,
 }: {
-    task: TaskDto;
+    tasks: TaskDto[];
     connector: ConnectorStatusDto;
     account: ConnectorAccountDto;
-}): boolean {
-    if (task.source !== connector.source) return false;
+}): number | undefined {
+    const fromSource = tasks.filter((task) => task.source === connector.source);
 
-    return connector.accounts.length === 1 || task.externalAccountId === account.externalAccountId;
+    if (connector.accounts.length === 1) return fromSource.length;
+    if (fromSource.some((task) => !task.externalAccountId)) return undefined;
+
+    return fromSource.filter((task) => task.externalAccountId === account.externalAccountId).length;
 }

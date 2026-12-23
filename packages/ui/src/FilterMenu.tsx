@@ -26,21 +26,12 @@ export type FilterMenuProps = {
  * A dropdown of checkbox groups. Filters are chosen together and then applied at once, which
  * a row of pills cannot do: every pill press is its own reflow of the list underneath.
  */
-export function FilterMenu({
-    label,
-    groups,
-    onToggle,
-    onClear,
-    clearLabel,
-}: FilterMenuProps): React.JSX.Element {
+export function FilterMenu({ label, groups, onToggle, onClear, clearLabel }: FilterMenuProps): React.JSX.Element {
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const panelId = useId();
 
-    const applied = groups.reduce(
-        (total, group) => total + group.options.filter((option) => option.checked).length,
-        0,
-    );
+    const applied = groups.reduce((total, group) => total + group.options.filter((option) => option.checked).length, 0);
 
     useEffect(() => {
         if (!open) return;
@@ -99,9 +90,7 @@ export function FilterMenu({
                     <div className="max-h-[320px] overflow-y-auto p-1.5">
                         {groups.map((group) => (
                             <fieldset key={group.id} className="border-0 p-0">
-                                <legend className="px-2 pb-1 pt-2 text-xs font-medium text-muted">
-                                    {group.label}
-                                </legend>
+                                <legend className="px-2 pb-1 pt-2 text-xs font-medium text-muted">{group.label}</legend>
                                 {group.options.map((option) => (
                                     // The whole row is the control, so the box and its text
                                     // cannot disagree about what a click does.

@@ -49,16 +49,20 @@ export function TaskTable({ tasks, now, sort, onSort }: TaskTableProps): React.J
                                 aria-sort={active ? sort.direction : undefined}
                                 className={clsx('border-b border-line px-2 py-1.5 font-medium', className)}
                             >
-                                {sort ? <button
-                                    type="button"
-                                    onClick={() => onSort({ key, direction: nextDirection({ active, sort }) })}
-                                    className="-mx-1 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-ctm px-1 text-[13px] text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                                >
-                                    {label}
-                                    <span aria-hidden="true">
-                                        {active && (sort.direction === SortDirection.Ascending ? '↑' : '↓')}
-                                    </span>
-                                </button> : <span className="text-[13px] text-muted">{label}</span>}
+                                {sort ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => onSort({ key, direction: nextDirection({ active, sort }) })}
+                                        className="-mx-1 inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-ctm px-1 text-[13px] text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                    >
+                                        {label}
+                                        <span aria-hidden="true">
+                                            {active && (sort.direction === SortDirection.Ascending ? '↑' : '↓')}
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <span className="text-[13px] text-muted">{label}</span>
+                                )}
                             </th>
                         );
                     })}

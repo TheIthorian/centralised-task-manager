@@ -13,12 +13,12 @@ type SourcePillProps = {
 export function SourcePill({ brand, label, iconOnly = false }: SourcePillProps): React.JSX.Element {
     if (iconOnly) {
         return (
-            <span
-                role="img"
-                aria-label={label}
-                className="inline-flex items-center justify-center p-0.5"
-            >
-                {brand ? <BrandIcon brand={brand} size={14} /> : <span className="text-[10px] text-muted">{label}</span>}
+            <span role="img" aria-label={label} className="inline-flex items-center justify-center p-0.5">
+                {brand ? (
+                    <BrandIcon brand={brand} size={14} />
+                ) : (
+                    <span className="text-[10px] text-muted">{label}</span>
+                )}
             </span>
         );
     }

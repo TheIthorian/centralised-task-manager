@@ -34,7 +34,14 @@ describe('TaskCard', () => {
     });
 
     it('renders no source badge when source is missing', () => {
-        render(<TaskCard now={now} task={{ ...baseTask, source: undefined as never }} onToggle={vi.fn()} onOpen={vi.fn()} />);
+        render(
+            <TaskCard
+                now={now}
+                task={{ ...baseTask, source: undefined as never }}
+                onToggle={vi.fn()}
+                onOpen={vi.fn()}
+            />,
+        );
         expect(screen.queryByText('Todoist')).not.toBeInTheDocument();
         expect(screen.queryByText('Unknown')).not.toBeInTheDocument();
     });

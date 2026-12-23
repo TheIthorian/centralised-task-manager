@@ -168,7 +168,9 @@ describe('ConnectorsPage', () => {
     });
 
     it('shows why the provider refused, until dismissed', async () => {
-        render(<ConnectorsPage />, { wrapper: ({ children }) => wrapper({ children, path: '/?error=Access%20denied' }) });
+        render(<ConnectorsPage />, {
+            wrapper: ({ children }) => wrapper({ children, path: '/?error=Access%20denied' }),
+        });
 
         expect(await screen.findByText('Access denied')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: t('common.dismiss') }));

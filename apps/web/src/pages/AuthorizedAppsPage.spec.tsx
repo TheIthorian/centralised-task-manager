@@ -63,7 +63,7 @@ describe('AuthorizedAppsPage', () => {
         expect(await screen.findByText(t('authorizedApps.unverified'))).toBeInTheDocument();
     });
 
-    it('drops the caveat about an app\'s own metadata once it is verified', async () => {
+    it("drops the caveat about an app's own metadata once it is verified", async () => {
         mockApi.getAuthorizedApps.mockResolvedValue([{ ...appWithMetadata, isVerified: true }]);
 
         render(<AuthorizedAppsPage />, { wrapper });

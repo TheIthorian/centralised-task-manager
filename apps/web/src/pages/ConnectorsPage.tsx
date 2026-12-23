@@ -100,13 +100,7 @@ export function ConnectorsPage(): React.JSX.Element {
             account={selected.account}
             problem={problemOf({ account: selected.account, health })}
             job={jobs.get(selected.account.connectionId)}
-            busy={
-                connect.isPending ||
-                disconnect.isPending ||
-                sync.isPending ||
-                cancelSync.isPending ||
-                test.isPending
-            }
+            busy={connect.isPending || disconnect.isPending || sync.isPending || cancelSync.isPending || test.isPending}
             headingId={headingId}
             onClose={close}
             onReconnect={() => connect.mutate(selected.connector.source)}
@@ -246,7 +240,10 @@ function useOAuthResult(): OAuthResult {
         if (!connected && !params.has('error')) return;
 
         if (connected && params.get('setup') !== 'required') {
-            showToast({ title: t('connections.connected', { source: getSourceLabel(connected) }), dedupeKey: 'connected' });
+            showToast({
+                title: t('connections.connected', { source: getSourceLabel(connected) }),
+                dedupeKey: 'connected',
+            });
         }
 
         setParams({}, { replace: true });

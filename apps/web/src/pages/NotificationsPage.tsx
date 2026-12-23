@@ -9,7 +9,12 @@ import { SettingsPage } from '../components/settings/SettingsPage.js';
 
 type NotificationKey = keyof NotificationPreferencesDto;
 
-const TYPES = ['reminder', 'upcomingDeadline', 'dailySummary', 'connectorReconnect'] as const satisfies NotificationKey[];
+const TYPES = [
+    'reminder',
+    'upcomingDeadline',
+    'dailySummary',
+    'connectorReconnect',
+] as const satisfies NotificationKey[];
 
 // The API also stores an email preference, but nothing delivers email yet.
 const CHANNELS = ['inApp', 'discord'] as const satisfies (keyof ChannelPrefsDto)[];
@@ -89,13 +94,11 @@ export function NotificationsPage(): React.JSX.Element {
                                     const unavailable = channel === 'discord' && !discordConnected;
 
                                     return (
-                                        <td key={channel} className="text-center">
-                                            <span className="inline-flex">
+                                        <td key={channel}>
+                                            <span className="flex justify-center">
                                                 <Checkbox
                                                     checked={!unavailable && preferences.data[type][channel]}
-                                                    onChange={(value) =>
-                                                        save.mutate({ [type]: { [channel]: value } })
-                                                    }
+                                                    onChange={(value) => save.mutate({ [type]: { [channel]: value } })}
                                                     label={t('notifications.toggle', {
                                                         type: t(`notifications.types.${type}.title`),
                                                         channel: t(`notifications.channels.${channel}`),

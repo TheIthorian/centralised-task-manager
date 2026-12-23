@@ -68,13 +68,7 @@ export function toggleCondition({
 }
 
 /** True when the condition is currently applied. */
-export function hasCondition({
-    conditions,
-    condition,
-}: {
-    conditions: Condition[];
-    condition: Condition;
-}): boolean {
+export function hasCondition({ conditions, condition }: { conditions: Condition[]; condition: Condition }): boolean {
     return conditions.some((c) => isSame(c, condition));
 }
 

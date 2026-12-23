@@ -30,7 +30,10 @@ export function timingOf({ task, now }: { task: TaskDto; now: Date }): TaskTimin
 }
 
 /** The days a fuzzy deadline covers: this Monday to Sunday, or this whole month. */
-export function windowFor({ type, now }: { type: 'this_week' | 'this_month'; now: Date }): { opens: Date; closes: Date } {
+export function windowFor({ type, now }: { type: 'this_week' | 'this_month'; now: Date }): {
+    opens: Date;
+    closes: Date;
+} {
     if (type === 'this_week') {
         const opens = startOfWeek(now);
 

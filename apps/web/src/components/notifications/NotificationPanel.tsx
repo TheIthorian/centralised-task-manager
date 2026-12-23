@@ -153,14 +153,10 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element |
 
                 {/* List */}
                 <div className="flex-1 overflow-y-auto">
-                    {isLoading && (
-                        <p className="text-center text-sm text-muted py-8">{t('common.loading')}</p>
-                    )}
+                    {isLoading && <p className="text-center text-sm text-muted py-8">{t('common.loading')}</p>}
 
                     {!isLoading && notifications.length === 0 && (
-                        <p className="text-center text-sm text-muted py-8">
-                            {t('notifications.panel.empty')}
-                        </p>
+                        <p className="text-center text-sm text-muted py-8">{t('notifications.panel.empty')}</p>
                     )}
 
                     {notifications.map((n) => (

@@ -110,15 +110,6 @@ export function DayPlanner({ plan, day, now, holding, onPlace }: DayPlannerProps
                 />
             ))}
 
-            {plan.blocks.map((block) => (
-                <PlannedTask
-                    key={block.task.id}
-                    block={block}
-                    top={topOf(block.start) + 1}
-                    span={t('day.span', { from: clock(block.start), to: clock(block.start + block.minutes) })}
-                />
-            ))}
-
             {isToday && nowMinute >= plan.from && nowMinute <= plan.to && (
                 <div
                     aria-hidden="true"
@@ -128,9 +119,18 @@ export function DayPlanner({ plan, day, now, holding, onPlace }: DayPlannerProps
                     <span className="absolute -left-[60px] -top-[9px] w-[50px] text-right text-[13px] font-semibold tabular-nums text-warn">
                         {clock(nowMinute)}
                     </span>
-                    <span className="absolute -left-[3px] -top-[4px] h-[7px] w-[7px] rounded-full bg-warn" />
+                    <span className="absolute -left-[8px] -top-[4px] h-[7px] w-[7px] rounded-full bg-warn" />
                 </div>
             )}
+
+            {plan.blocks.map((block) => (
+                <PlannedTask
+                    key={block.task.id}
+                    block={block}
+                    top={topOf(block.start) + 1}
+                    span={t('day.span', { from: clock(block.start), to: clock(block.start + block.minutes) })}
+                />
+            ))}
 
             {dropMinute !== null && (
                 <div
@@ -179,7 +179,10 @@ function GapSlot({
     if (gap.minutes < LABELLED_GAP_MINUTES) return null;
 
     return (
-        <span className="absolute left-3 -translate-y-1/2 bg-bg px-1.5 text-[13px] text-muted" style={{ top: top + HOUR_PX / 2 }}>
+        <span
+            className="absolute left-3 -translate-y-1/2 bg-bg px-1.5 text-[13px] text-muted"
+            style={{ top: top + HOUR_PX / 2 }}
+        >
             {free}
         </span>
     );
@@ -224,7 +227,12 @@ function PlannedTask({ block, top, span }: { block: DayBlock; top: number; span:
                 className="flex h-full min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-[4px] text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{task.title}</span>
-                <span className={clsx('shrink-0 text-[13px] tabular-nums text-muted', block.columns > 1 && 'hidden xl:inline')}>
+                <span
+                    className={clsx(
+                        'shrink-0 text-[13px] tabular-nums text-muted',
+                        block.columns > 1 && 'hidden xl:inline',
+                    )}
+                >
                     {span}
                 </span>
             </button>

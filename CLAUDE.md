@@ -250,6 +250,8 @@ export class CreateTaskDto extends createZodDto<ICreateTaskDto>({
 
 - All user-visible text in `apps/web` comes from `t('key')` via `react-i18next`. No string literals in JSX, including copy passed as props into `@ctm/ui`.
 - Keys live in `apps/web/src/i18n/en.json`, namespaced by surface and named for meaning. English only for now; `fallbackLng` is off so a missing key is a visible bug rather than a rendered key path.
+- All text on the marketing page lives in `apps/landing/src/copy.json`. Public copy claims only what the product does today.
+- The product is called Central in anything a user reads. `ctm` is the CLI command and the code name.
 - Counts and dates are interpolated (`t('tasks.openCount', { count })`) and formatted with `Intl`, never assembled by concatenation.
 
 ### Data Fetching and Writes

@@ -7,7 +7,13 @@ import { TasksQueryState } from '../components/tasks/TasksQueryState.js';
 import { useNow } from '../hooks/useNow.js';
 import { useOpenTasks } from '../hooks/useOpenTasks.js';
 import { formatDueLabel } from '../lib/format-task.js';
-import { buildTimelinePlan, TIMELINE_WEEKS, timelineOffset, type TimelinePlan, type TimelineRow } from '../lib/timeline-plan.js';
+import {
+    buildTimelinePlan,
+    TIMELINE_WEEKS,
+    timelineOffset,
+    type TimelinePlan,
+    type TimelineRow,
+} from '../lib/timeline-plan.js';
 import { useWorkspace } from '../workspace/WorkspaceContext.js';
 
 /** Title column, then the weeks. A phone has no room for both, so there the title sits above its line. */

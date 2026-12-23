@@ -118,7 +118,12 @@ export function TaskDetail({ task, headingId, onClose }: TaskDetailProps): React
                 <span className="min-w-0 flex-1">
                     <SourceMark source={task.source} named />
                 </span>
-                <button type="button" onClick={onClose} aria-label={t('taskDetail.close')} className={ICON_BUTTON_CLASS}>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label={t('taskDetail.close')}
+                    className={ICON_BUTTON_CLASS}
+                >
                     <Icon name="close" />
                 </button>
             </div>

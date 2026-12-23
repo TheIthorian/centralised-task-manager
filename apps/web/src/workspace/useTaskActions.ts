@@ -38,7 +38,7 @@ export function useTaskActions(): TaskActions {
     const [failure, setFailure] = useState<string | null>(null);
 
     const write = useCallback(
-        async <T,>({ id, run }: { id: string; run: () => Promise<T> }): Promise<T> => {
+        async <T>({ id, run }: { id: string; run: () => Promise<T> }): Promise<T> => {
             setPendingIds((current) => new Set(current).add(id));
 
             try {

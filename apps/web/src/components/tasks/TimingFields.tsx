@@ -9,14 +9,7 @@ import { TimingMode, type Nudge, type TimingForm, type WindowType } from './deta
 import { WindowMeter } from './WindowMeter.js';
 
 const MODES = [TimingMode.Date, TimingMode.Window, TimingMode.Someday] as const;
-const REPEATS = [
-    Repeat.None,
-    Repeat.Daily,
-    Repeat.Weekday,
-    Repeat.Weekly,
-    Repeat.Monthly,
-    Repeat.Yearly,
-] as const;
+const REPEATS = [Repeat.None, Repeat.Daily, Repeat.Weekday, Repeat.Weekly, Repeat.Monthly, Repeat.Yearly] as const;
 const WINDOWS: WindowType[] = ['this_week', 'this_month'];
 const NUDGES: Nudge[] = ['none', 'daily', 'weekly'];
 

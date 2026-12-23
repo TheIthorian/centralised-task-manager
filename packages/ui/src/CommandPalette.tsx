@@ -106,9 +106,7 @@ export function CommandPalette({
         const hit = (item: CommandItem): boolean =>
             !term || `${item.label} ${item.keywords ?? ''}`.toLowerCase().includes(term);
 
-        return scoped.filter(hit).sort(
-            (a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group),
-        );
+        return scoped.filter(hit).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
     }, [items, query]);
 
     if (!open) return null;

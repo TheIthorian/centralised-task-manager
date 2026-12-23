@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@ctm/ui';
 import type { ReminderDto } from '@ctm/api-client';
 import { useAuth } from '../../../auth/AuthContext.js';
-import { DATE_FIELD_CLASS, DetailSection, FIELD_CONTROL_CLASS, FIELD_HEIGHT_CLASS, FIELD_LABEL_CLASS } from './DetailSection.js';
+import {
+    DATE_FIELD_CLASS,
+    DetailSection,
+    FIELD_CONTROL_CLASS,
+    FIELD_HEIGHT_CLASS,
+    FIELD_LABEL_CLASS,
+} from './DetailSection.js';
 
 type ReminderSectionProps = {
     taskId: string;

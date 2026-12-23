@@ -29,11 +29,7 @@ export function TasksQueryState({ query, children }: TasksQueryStateProps): Reac
                         title={t('tasks.loadFailed.title')}
                         body={getErrorMessage(query.error, t('tasks.loadFailed.body'))}
                         action={
-                            <Button
-                                variant="secondary"
-                                className="self-start"
-                                onClick={() => void query.refetch()}
-                            >
+                            <Button variant="secondary" className="self-start" onClick={() => void query.refetch()}>
                                 {t('common.retry')}
                             </Button>
                         }

@@ -21,7 +21,8 @@ export function AuthorizedAppRow({ app }: { app: AuthorizedAppDto }): React.JSX.
 
     const access = app.scopes
         .filter((scope) => scope !== 'openid')
-        .map((scope) => (isKnownScope(scope) ? t(SCOPE_LABEL_KEYS[scope]) : scope));
+        .map((scope) => (isKnownScope(scope) ? t(SCOPE_LABEL_KEYS[scope]) : scope))
+        .join(', ');
     const declared = [
         { label: t('authorizedApps.declared.website'), value: app.clientUri },
         { label: t('authorizedApps.declared.terms'), value: app.tosUri },
@@ -50,11 +51,7 @@ export function AuthorizedAppRow({ app }: { app: AuthorizedAppDto }): React.JSX.
                             {app.isVerified ? t('authorizedApps.verified') : t('authorizedApps.unverified')}
                         </span>
                     </p>
-                    {access.length > 0 && (
-                        <p className="text-[13px] text-muted">
-                            {new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(access)}
-                        </p>
-                    )}
+                    {access && <p className="text-[13px] text-muted">{access}</p>}
                     <p className="text-[13px] text-muted">
                         {t('authorizedApps.since', {
                             date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
@@ -99,9 +96,7 @@ export function AuthorizedAppRow({ app }: { app: AuthorizedAppDto }): React.JSX.
                     <p role="status" className="text-sm text-fg">
                         {t('authorizedApps.confirmBody', { name: app.clientName })}
                     </p>
-                    <FormError
-                        message={revoke.isError ? getErrorMessage(revoke.error, t('errors.tryAgain')) : null}
-                    />
+                    <FormError message={revoke.isError ? getErrorMessage(revoke.error, t('errors.tryAgain')) : null} />
                     <div className="flex gap-2">
                         <Button variant="danger" onClick={() => revoke.mutate()} disabled={revoke.isPending}>
                             {revoke.isPending ? t('authorizedApps.revoking') : t('authorizedApps.confirm')}

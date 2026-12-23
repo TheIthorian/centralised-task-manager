@@ -27,7 +27,11 @@ export function buildWeekPlan({ tasks, monday, now }: { tasks: TaskDto[]; monday
             return (timing.kind === 'day' || timing.kind === 'time') && timing.day.getTime() === day.getTime();
         });
 
-        return { day, tasks: onDay, minutes: onDay.reduce((sum, task) => sum + (task.duration ? minutesOf(task) : 0), 0) };
+        return {
+            day,
+            tasks: onDay,
+            minutes: onDay.reduce((sum, task) => sum + (task.duration ? minutesOf(task) : 0), 0),
+        };
     });
 
     const windows = sorted.flatMap((task): WeekWindow[] => {

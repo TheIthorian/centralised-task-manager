@@ -26,19 +26,27 @@ const router = createBrowserRouter([
         errorElement: <ErrorPage />,
         children: [
             { path: '/login', element: <LoginPage /> },
-            { path: '/register', lazy: async () => ({ Component: (await import('./pages/RegisterPage.js')).RegisterPage }) },
+            {
+                path: '/register',
+                lazy: async () => ({ Component: (await import('./pages/RegisterPage.js')).RegisterPage }),
+            },
             {
                 path: '/oauth/consent',
                 lazy: async () => ({ Component: (await import('./pages/OAuthConsentPage.js')).OAuthConsentPage }),
             },
             {
                 path: '/',
-                lazy: async () => ({ Component: (await import('./components/layout/ProtectedShell.js')).ProtectedShell }),
+                lazy: async () => ({
+                    Component: (await import('./components/layout/ProtectedShell.js')).ProtectedShell,
+                }),
                 children: [
                     { index: true, element: <Navigate to="/day" replace /> },
                     { path: 'day', lazy: async () => ({ Component: (await import('./pages/DayPage.js')).DayPage }) },
                     { path: 'week', lazy: async () => ({ Component: (await import('./pages/WeekPage.js')).WeekPage }) },
-                    { path: 'tasks', lazy: async () => ({ Component: (await import('./pages/TasksPage.js')).TasksPage }) },
+                    {
+                        path: 'tasks',
+                        lazy: async () => ({ Component: (await import('./pages/TasksPage.js')).TasksPage }),
+                    },
                     // Kept so bookmarks to the calendar still land somewhere.
                     { path: 'calendar', element: <Navigate to="/week" replace /> },
                     {
@@ -51,7 +59,9 @@ const router = createBrowserRouter([
                         children: [
                             {
                                 index: true,
-                                lazy: async () => ({ Component: (await import('./pages/SettingsLayout.js')).SettingsIndex }),
+                                lazy: async () => ({
+                                    Component: (await import('./pages/SettingsLayout.js')).SettingsIndex,
+                                }),
                             },
                             {
                                 path: 'appearance',

@@ -23,9 +23,7 @@ export function NotificationBell(): React.JSX.Element {
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-label={
-                    unread > 0
-                        ? t('notifications.panel.openWithUnread', { count: unread })
-                        : t('nav.notifications')
+                    unread > 0 ? t('notifications.panel.openWithUnread', { count: unread }) : t('nav.notifications')
                 }
                 className={`${ICON_BUTTON_CLASS} relative`}
             >

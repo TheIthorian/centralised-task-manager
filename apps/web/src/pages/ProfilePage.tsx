@@ -95,7 +95,7 @@ function DeleteAccount(): React.JSX.Element {
     const remove = useMutation({ mutationFn: () => api.deleteMe(), onSuccess: () => logout() });
 
     return (
-        <section className="flex max-w-[400px] flex-col items-start gap-3 border-t border-hair pt-6">
+        <section className="flex flex-col items-start gap-3 border-t border-hair pt-6">
             <h3 className="text-sm font-semibold text-fg">{t('account.delete.title')}</h3>
             <p className="text-sm text-muted">{t('account.delete.body')}</p>
             {confirming ? (
@@ -104,7 +104,7 @@ function DeleteAccount(): React.JSX.Element {
                         event.preventDefault();
                         remove.mutate();
                     }}
-                    className="flex w-full flex-col gap-3"
+                    className="flex w-full max-w-[400px] flex-col gap-3"
                 >
                     <Input
                         label={t('account.delete.typeEmail')}

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type React from 'react';
 import copy from '../copy.json';
 
@@ -23,7 +24,13 @@ export default function Terminal(): React.ReactElement {
             {SESSION.map(({ comment, command }) => (
                 <code key={command}>
                     <span className="block text-[#aeb6c2]"># {comment}</span>
-                    <span className="text-[#8fb2f0]">$</span> {command}
+                    <span className="text-[#8fb2f0]">$</span>
+                    {command.split(' ').map((word, index) => (
+                        <Fragment key={index}>
+                            {' '}
+                            <span className={word.startsWith('--') ? 'whitespace-nowrap' : undefined}>{word}</span>
+                        </Fragment>
+                    ))}
                 </code>
             ))}
         </pre>

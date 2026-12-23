@@ -11,11 +11,7 @@ type LocationSectionProps = {
 };
 
 /** Places attached to a task. These travel with the save rather than writing on their own. */
-export function LocationSection({
-    locations,
-    onChange,
-    disabled,
-}: LocationSectionProps): React.JSX.Element {
+export function LocationSection({ locations, onChange, disabled }: LocationSectionProps): React.JSX.Element {
     const { t } = useTranslation();
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');

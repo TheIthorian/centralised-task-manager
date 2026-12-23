@@ -75,6 +75,8 @@ describe('DataSection', () => {
                 onConflict: 'replace',
             });
         });
-        expect(screen.getByText(`${t('data.import.done', { count: 3 })} ${t('data.import.skipped', { count: 2 })}`)).toBeInTheDocument();
+        expect(
+            screen.getByText(`${t('data.import.done', { count: 3 })} ${t('data.import.skipped', { count: 2 })}`),
+        ).toBeInTheDocument();
     });
 });

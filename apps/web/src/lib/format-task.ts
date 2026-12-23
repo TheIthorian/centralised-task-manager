@@ -5,7 +5,12 @@ import { daysBetween, daysLeft, isLate, startOfDay, timingOf } from './task-timi
 type FormatParams = { task: TaskDto; now: Date; locale: string; t: TFunction };
 
 /** One phrase for when a task falls, or nothing when it has no timing at all. */
-export function formatDueLabel({ task, now, locale, t }: FormatParams): { label: string; overdue: boolean } | undefined {
+export function formatDueLabel({
+    task,
+    now,
+    locale,
+    t,
+}: FormatParams): { label: string; overdue: boolean } | undefined {
     const timing = timingOf({ task, now });
 
     if (timing.kind === 'none') return undefined;

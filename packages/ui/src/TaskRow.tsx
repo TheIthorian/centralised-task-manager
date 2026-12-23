@@ -242,11 +242,7 @@ export function TaskRow({
                             <SourcePill brand={source.brand} label={source.label} />
                         </span>
                     )}
-                    {due && (
-                        <span className={clsx(due.overdue ? 'text-warn' : 'text-muted')}>
-                            {due.label}
-                        </span>
-                    )}
+                    {due && <span className={clsx(due.overdue ? 'text-warn' : 'text-muted')}>{due.label}</span>}
                 </span>
             </div>
         </div>

@@ -15,7 +15,13 @@ import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery.js';
 import { useNow } from '../hooks/useNow.js';
 import { useOpenTasks } from '../hooks/useOpenTasks.js';
 import { nextMorning } from '../lib/snooze.js';
-import { filterTasks, parseConditions, toggleCondition, writeConditions, type Condition } from '../lib/task-conditions.js';
+import {
+    filterTasks,
+    parseConditions,
+    toggleCondition,
+    writeConditions,
+    type Condition,
+} from '../lib/task-conditions.js';
 import { searchTasks, sliceOf, SortDirection, SortKey, sortTasks, type Sort } from '../lib/task-slices.js';
 import { useWorkspace } from '../workspace/WorkspaceContext.js';
 
@@ -129,12 +135,7 @@ export function TasksPage(): React.JSX.Element {
                             ))}
                         </ul>
                     ) : (
-                        <TaskTable
-                            tasks={tasks}
-                            now={now}
-                            sort={filter === 'done' ? null : sort}
-                            onSort={setSort}
-                        />
+                        <TaskTable tasks={tasks} now={now} sort={filter === 'done' ? null : sort} onSort={setSort} />
                     ))}
                 {filter === 'done' && done.hasNextPage && (
                     <ScrollSentinel
