@@ -8,6 +8,9 @@ import { todoistStringToRrule, rruleToTodoistString } from './todoist-recurrence
 /** Central's lowest priority, which is what Todoist calls normal and gives every task by default. */
 const LOWEST_PRIORITY = 4;
 
+/** The most Todoist returns in one response. */
+const MAX_PAGE_SIZE = 200;
+
 /** Configuration required to instantiate a {@link TodoistTaskSource}. */
 export type TodoistTaskSourceConfig = {
     logger?: Logger;
@@ -25,11 +28,20 @@ export class TodoistTaskSource implements ExternalTaskSource {
 
     /** Fetch all open tasks from the authenticated user's Todoist account. */
     async fetchTasks(tokens: OAuthTokens): Promise<RemoteTask[]> {
-        const res = await this.http.get<TodoistTasksResponse>('/tasks', {
-            Authorization: `Bearer ${tokens.accessToken}`,
-        });
+        const tasks: RemoteTask[] = [];
+        let cursor: string | null = null;
 
-        return res.results.map((t) => this.toRemoteTask(t));
+        do {
+            const query = new URLSearchParams({ limit: String(MAX_PAGE_SIZE), ...(cursor && { cursor }) });
+            const res: TodoistTasksResponse = await this.http.get<TodoistTasksResponse>(`/tasks?${query}`, {
+                Authorization: `Bearer ${tokens.accessToken}`,
+            });
+
+            tasks.push(...res.results.map((t) => this.toRemoteTask(t)));
+            cursor = res.next_cursor;
+        } while (cursor);
+
+        return tasks;
     }
 
     /** Create a new task in Todoist. */
