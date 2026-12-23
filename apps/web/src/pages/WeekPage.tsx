@@ -97,11 +97,11 @@ function WindowLanes({ windows }: { windows: WeekWindow[] }): React.JSX.Element 
         <section aria-labelledby="week-windows" className="shrink-0 border-b border-hair py-2.5">
             <div className="grid gap-1 px-4 md:grid-cols-7 md:px-0">
                 <div
-                    className="pb-1.5 md:px-3"
+                    className="pb-1.5 md:px-3 md:[grid-column:var(--lane)] md:[grid-row:var(--lanes)]"
                     style={
-                        freeColumns >= 2
-                            ? { gridColumn: `1 / ${freeColumns + 1}`, gridRow: `1 / span ${windows.length}` }
-                            : { gridColumn: '1 / -1' }
+                        (freeColumns >= 2
+                            ? { '--lane': `1 / ${freeColumns + 1}`, '--lanes': `1 / span ${windows.length}` }
+                            : { '--lane': '1 / -1', '--lanes': 'auto' }) as React.CSSProperties
                     }
                 >
                     <h2 id="week-windows" className="text-sm font-semibold text-fg">

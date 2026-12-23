@@ -8,6 +8,7 @@ import { AuthorizedAppsPage } from './AuthorizedAppsPage.js';
 const mockApi = {
     getAuthorizedApps: vi.fn(),
     revokeAuthorizedApp: vi.fn(),
+    getAppConfig: vi.fn(async () => ({ mcpUrl: 'https://mcp.example.com' })),
     getBaseUrl: () => 'https://api.example.test',
 };
 

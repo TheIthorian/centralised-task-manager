@@ -24,7 +24,7 @@ describe('McpConnectorCard', () => {
     it('copies the CLI command for Claude Code', async () => {
         render(<McpConnectorCard mcpUrl="https://mcp.example.com" />);
 
-        await userEvent.selectOptions(screen.getByLabelText('MCP client'), 'claude-code');
+        await userEvent.selectOptions(screen.getByLabelText('Assistant'), 'claude-code');
         await userEvent.click(screen.getByRole('button', { name: 'Add to Claude Code' }));
 
         await waitFor(() =>

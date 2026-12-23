@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { BrandIcon, Button } from '@ctm/ui';
-import { MCP_CLIENTS } from '../../lib/mcp-clients.js';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@ctm/ui';
+import { MCP_CLIENTS, type McpClientId } from '../../lib/mcp-clients.js';
+import { DetailSelect } from '../tasks/detail/DetailSelect.js';
 
 type McpConnectorCardProps = {
     mcpUrl: string;
 };
 
-/** Advertises the MCP server URL and installs it into whichever MCP client the user picks. */
+/** The address an assistant connects to, and the steps for whichever one the user picks. */
 export function McpConnectorCard({ mcpUrl }: McpConnectorCardProps): React.JSX.Element {
-    const [clientId, setClientId] = useState(MCP_CLIENTS[0]!.id);
+    const { t } = useTranslation();
+    const [clientId, setClientId] = useState<McpClientId>('claude');
     const [copied, setCopied] = useState(false);
-
-    const client = MCP_CLIENTS.find((c) => c.id === clientId) ?? MCP_CLIENTS[0]!;
+    const client = MCP_CLIENTS.find((candidate) => candidate.id === clientId);
 
     const copy = async (text: string): Promise<void> => {
         await navigator.clipboard.writeText(text);
@@ -20,7 +22,9 @@ export function McpConnectorCard({ mcpUrl }: McpConnectorCardProps): React.JSX.E
     };
 
     const add = async (): Promise<void> => {
-        const action = client.buildAction({ mcpUrl });
+        const action = client?.buildAction({ mcpUrl });
+
+        if (!action) return;
 
         if (action.kind === 'deeplink') {
             window.location.href = action.url;
@@ -37,55 +41,28 @@ export function McpConnectorCard({ mcpUrl }: McpConnectorCardProps): React.JSX.E
     };
 
     return (
-        <div className="bg-panel border border-line p-4 flex flex-col gap-3 rounded-ctm">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <p className="font-semibold text-fg text-sm tracking-wide flex items-center gap-2">
-                        <BrandIcon brand="mcp" />
-                        MCP
-                    </p>
-                    <p className="text-xs font-medium text-muted mt-0.5">
-                        Read and manage your tasks from any MCP client.
-                    </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <select
-                        aria-label="MCP client"
-                        value={clientId}
-                        onChange={(e) => setClientId(e.target.value)}
-                        className="min-h-11 w-32 rounded-ctm border border-line bg-panel px-2 py-1.5 text-xs font-medium uppercase text-fg md:min-h-0"
-                    >
-                        {MCP_CLIENTS.map(({ id, label }) => (
-                            <option key={id} value={id}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                    {/* Label stays fixed — a per-client label resizes the row on every change. */}
-                    <Button onClick={() => void add()} aria-label={`Add to ${client.label}`}>
-                        Add
-                    </Button>
-                </div>
+        <div className="flex flex-col gap-3">
+            <div className="max-w-[300px]">
+                <DetailSelect
+                    label={t('apps.assistant')}
+                    value={clientId}
+                    onChange={setClientId}
+                    options={MCP_CLIENTS.map(({ id, label }) => ({ value: id, label }))}
+                />
             </div>
-
-            <div className="flex items-center gap-2 border-t border-line/10 pt-3">
+            <p className="max-w-[60ch] text-sm text-fg">{t(`apps.steps.${clientId}`)}</p>
+            <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => void add()}>{t('apps.addTo', { name: client?.label })}</Button>
                 <code
                     data-testid="mcp-url"
-                    className="flex-1 truncate font-mono text-xs bg-fg/5 dark:bg-white/10 text-fg px-2 py-1.5"
+                    className="min-w-0 max-w-full truncate rounded-ctm bg-segment px-3 py-2 font-mono text-[13px] text-fg"
                 >
                     {mcpUrl}
                 </code>
                 <Button variant="secondary" onClick={() => void copy(mcpUrl)}>
-                    {copied ? 'Copied' : 'Copy'}
+                    {copied ? t('common.copied') : t('apps.copyAddress')}
                 </Button>
             </div>
-
-            {/* Fixed height: hints differ in length and would otherwise resize the card. */}
-            <p className="text-xs font-medium text-muted flex items-start gap-2 min-h-8">
-                <BrandIcon brand={client.brand} size={14} className="mt-px" />
-                {client.hint}
-            </p>
         </div>
     );
 }

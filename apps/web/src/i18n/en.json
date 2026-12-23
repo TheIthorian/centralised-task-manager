@@ -12,7 +12,9 @@
         "loading": "Loading…",
         "dismiss": "Dismiss",
         "close": "Close",
-        "retry": "Try again"
+        "retry": "Try again",
+        "saving": "Saving…",
+        "copied": "Copied"
     },
     "nav": {
         "label": "Main",
@@ -288,7 +290,8 @@
                 "secondMeta": "17:00",
                 "third": "Call the dentist back",
                 "thirdMeta": "18:30"
-            }
+            },
+            "description": "How Central looks on this device."
         },
         "nav": {
             "connections": "Connections",
@@ -296,7 +299,8 @@
             "apps": "Assistants and apps",
             "appearance": "Appearance",
             "account": "Account and data"
-        }
+        },
+        "back": "Back to settings"
     },
     "authorizedApps": {
         "logoAlt": "Logo declared by {{name}}",
@@ -437,14 +441,89 @@
         },
         "window": "Do it by",
         "windows": {
-            "this_week": "This week, by {{date}}",
-            "this_month": "This month, by {{date}}"
+            "this_week": "This week",
+            "this_month": "This month"
         },
         "nudge": "Remind me",
         "nudges": {
             "none": "Never",
             "daily": "Every day",
             "weekly": "Every week"
+        }
+    },
+    "errors": {
+        "generic": "Something went wrong",
+        "tryAgain": "Try again in a moment.",
+        "notSaved": "Not saved",
+        "rateLimited": {
+            "title": "Too many requests",
+            "retryIn": "Try again in {{seconds}}s.",
+            "retryShortly": "Try again shortly."
+        }
+    },
+    "connections": {
+        "intro": "Central checks each account once a night.",
+        "tasksFrom": "Tasks from",
+        "messagesTo": "Messages to",
+        "connect": "Connect",
+        "connectSource": "Connect {{source}}",
+        "another": "Another {{source}} account",
+        "openTasks_one": "{{count}} open task",
+        "openTasks_other": "{{count}} open tasks",
+        "connected": "{{source}} connected",
+        "loadFailed": "Could not load your connections",
+        "none": {
+            "title": "No sources available",
+            "body": "No integrations are set up on this server."
+        },
+        "lastChecked": "Last checked {{when}}",
+        "neverChecked": "Not checked yet",
+        "messagesHint": "Central can send your notifications to {{source}}.",
+        "test": "Send a test message",
+        "testSent": "Test sent to {{source}}",
+        "reconnect": {
+            "title": "{{source}} needs reconnecting",
+            "body": "New changes will not arrive until you sign in again.",
+            "action": "Reconnect"
+        },
+        "sync": {
+            "now": "Check now",
+            "cancel": "Cancel",
+            "fetching": "Fetching tasks…",
+            "saving": "Saving tasks…",
+            "failed": "Sync failed.",
+            "done_one": "{{count}} task synced",
+            "done_other": "{{count}} tasks synced",
+            "skipped_one": "{{count}} task you changed in Central was left alone",
+            "skipped_other": "{{count}} tasks you changed in Central were left alone",
+            "overLimit_one": "Task limit reached: {{count}} task not imported",
+            "overLimit_other": "Task limit reached: {{count}} tasks not imported"
+        },
+        "disconnect": {
+            "action": "Disconnect",
+            "confirm": "Confirm disconnect",
+            "confirmTasks": "Tasks already in Central stay. New changes from {{source}} stop arriving.",
+            "confirmMessages": "Central will stop sending messages to {{source}}.",
+            "done": "Account disconnected"
+        },
+        "notion": {
+            "question": "Which database holds your tasks?",
+            "empty": "No databases found. Share one with Central in Notion first.",
+            "checkAgain": "Check again",
+            "loadFailed": "Could not load your databases",
+            "use": "Use this database"
+        }
+    },
+    "apps": {
+        "assistant": "Assistant",
+        "addTo": "Add to {{name}}",
+        "copyAddress": "Copy address",
+        "steps": {
+            "claude": "Copies the address and opens Claude. Choose Add custom connector and paste it.",
+            "claude-code": "Copies a command. Run it in your terminal, then use /mcp in Claude Code to sign in.",
+            "cursor": "Cursor asks you to confirm, then to sign in.",
+            "vscode": "VS Code asks you to confirm, then to sign in.",
+            "chatgpt": "Copies the address and opens ChatGPT. Add a connector and paste it."
         }
     }
 }

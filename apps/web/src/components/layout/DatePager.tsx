@@ -29,11 +29,11 @@ export function DatePager({ onStep, onToday, previousLabel, nextLabel }: DatePag
     }, [onStep]);
 
     return (
-        <div className="flex items-center">
+        <div className="-ml-3 flex items-center md:ml-0">
             <button type="button" aria-label={previousLabel} onClick={() => onStep(-1)} className={ICON_BUTTON_CLASS}>
                 <Icon name="back" />
             </button>
-            <Button variant="secondary" onClick={onToday} className="hidden h-[34px] !px-2.5 text-[13px] md:inline-flex">
+            <Button variant="secondary" onClick={onToday} className="h-11 !px-3 text-[13px] md:h-[34px] md:!px-2.5">
                 {t('tasks.today')}
             </Button>
             <button type="button" aria-label={nextLabel} onClick={() => onStep(1)} className={ICON_BUTTON_CLASS}>

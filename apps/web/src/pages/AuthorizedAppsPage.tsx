@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { McpConnectorCard } from '../components/sources/McpConnectorCard.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { getErrorMessage } from '../api/error-message.js';
 import { Badge, Button } from '@ctm/ui';
@@ -21,6 +22,12 @@ export function AuthorizedAppsPage(): React.JSX.Element {
         queryFn: () => api.getAuthorizedApps(),
     });
 
+    const { data: appConfig } = useQuery({
+        queryKey: ['app-config'],
+        queryFn: () => api.getAppConfig(),
+        staleTime: Infinity,
+    });
+
     if (isLoading) {
         return (
             <div className="p-4 md:p-6 max-w-2xl">
@@ -39,6 +46,12 @@ export function AuthorizedAppsPage(): React.JSX.Element {
                     Third-party apps you have granted access to your account.
                 </p>
             </div>
+
+            {appConfig && (
+                <div className="mb-6">
+                    <McpConnectorCard mcpUrl={appConfig.mcpUrl} />
+                </div>
+            )}
 
             {isError && (
                 <p className="text-warn font-medium text-sm mb-4">

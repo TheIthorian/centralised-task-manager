@@ -52,7 +52,11 @@ export function DayPage(): React.JSX.Element {
         });
     };
 
-    const title = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(day);
+    const title = new Intl.DateTimeFormat(locale, {
+        weekday: isPhone ? 'short' : 'long',
+        day: 'numeric',
+        month: isPhone ? 'short' : 'long',
+    }).format(day);
     const summary = t('day.summary', {
         count: plan.blocks.length,
         planned: formatMinutes({ minutes: plan.plannedMinutes, t }),

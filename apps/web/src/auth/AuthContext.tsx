@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { UserDto } from '@ctm/api-client';
 import { WebApiClient } from '../api/web-api-client.js';
 import { useToast } from '../toast/ToastContext.js';
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
     // consumers that need the value read it via `api.getAccessToken()`.
     const [, setAccessToken] = useState<string | null>(null);
     const { showToast } = useToast();
+    const { t } = useTranslation();
     const bootstrapRef = useRef<Promise<void> | null>(null);
     const isMountedRef = useRef(false);
 
@@ -47,20 +49,13 @@ export function AuthProvider({ children }: { children: ReactNode }): React.JSX.E
                 onError: (error) => {
                     if (error.code === 'rate_limited') {
                         showToast({
-                            title: 'Slow Down',
+                            title: t('errors.rateLimited.title'),
                             description: error.retryAfterSeconds
-                                ? `Too many requests. Try again in ${error.retryAfterSeconds}s.`
-                                : 'Too many requests. Try again shortly.',
+                                ? t('errors.rateLimited.retryIn', { seconds: error.retryAfterSeconds })
+                                : t('errors.rateLimited.retryShortly'),
                             dedupeKey: 'rate_limited',
                         });
-
-                        return;
                     }
-
-                    showToast({
-                        title: 'Request Failed',
-                        description: error.message,
-                    });
                 },
             }),
         // eslint-disable-next-line react-hooks/exhaustive-deps

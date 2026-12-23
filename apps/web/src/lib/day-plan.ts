@@ -53,7 +53,7 @@ export function buildDayPlan({ tasks, day, now }: { tasks: TaskDto[]; day: Date;
 
     const starts = blocks.map((block) => block.start);
     const ends = blocks.map((block) => block.start + block.minutes);
-    const from = Math.floor(Math.min(DAY_START, isToday ? nowMinute : DAY_START, ...starts) / 60) * 60;
+    const from = Math.floor(Math.min(DAY_START, ...starts) / 60) * 60;
     const to = Math.min(24 * 60, Math.ceil(Math.max(DAY_END, isToday ? nowMinute : 0, ...ends) / 60) * 60);
 
     const gaps = findGaps({ blocks, from: isToday ? Math.max(from, roundUp(nowMinute)) : from, to });

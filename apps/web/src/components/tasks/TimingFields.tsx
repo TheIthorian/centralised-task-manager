@@ -2,7 +2,6 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SegmentedControl } from '@ctm/ui';
 import { Repeat } from '../../lib/recurrence.js';
-import { formatDay } from '../../lib/format-task.js';
 import { windowFor } from '../../lib/task-timing.js';
 import { DATE_FIELD_CLASS, FIELD_CONTROL_CLASS } from './detail/DetailSection.js';
 import { DetailSelect } from './detail/DetailSelect.js';
@@ -30,7 +29,7 @@ type TimingFieldsProps = {
 
 /** When a task happens: on a date, any day in a window, or someday. */
 export function TimingFields({ form, onChange, now, disabled = false }: TimingFieldsProps): React.JSX.Element {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const id = useId();
     const set = (patch: Partial<TimingForm>): void => onChange({ ...form, ...patch });
     const repeats = form.repeat === Repeat.Custom ? [...REPEATS, Repeat.Custom] : REPEATS;
@@ -92,12 +91,7 @@ export function TimingFields({ form, onChange, now, disabled = false }: TimingFi
                             onChange={(window) => set({ window })}
                             options={WINDOWS.map((value) => ({
                                 value,
-                                label: t(`timing.windows.${value}`, {
-                                    date: formatDay({
-                                        date: windowFor({ type: value, now }).closes,
-                                        locale: i18n.language,
-                                    }),
-                                }),
+                                label: t(`timing.windows.${value}`),
                             }))}
                         />
                         <NudgeSelect value={form.nudge} onChange={(nudge) => set({ nudge })} />

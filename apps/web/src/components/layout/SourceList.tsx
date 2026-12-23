@@ -2,9 +2,9 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ConnectorType } from '@ctm/api-client';
-import type { ConnectorHealthDto, ConnectorStatusDto } from '@ctm/api-client';
 import { useAuth } from '../../auth/AuthContext.js';
 import { useOpenTasks } from '../../hooks/useOpenTasks.js';
+import { problemOf } from '../../lib/connection-status.js';
 import { SourceMark } from '../tasks/SourceMark.js';
 
 /** Where tasks come from, how many are open in each, and which connections need attention. */
@@ -23,7 +23,10 @@ export function SourceList(): React.JSX.Element {
     });
 
     const rows = [
-        ...connected.map((connector) => ({ source: connector.source, problem: problemOf({ connector, health }) })),
+        ...connected.map((connector) => ({
+            source: connector.source,
+            problem: connector.accounts.map((account) => problemOf({ account, health })).find(Boolean) ?? null,
+        })),
         { source: 'local', problem: null },
     ];
 
@@ -55,18 +58,4 @@ export function SourceList(): React.JSX.Element {
             </Link>
         </section>
     );
-}
-
-function problemOf({
-    connector,
-    health,
-}: {
-    connector: ConnectorStatusDto;
-    health: ConnectorHealthDto[];
-}): 'needsSetup' | 'needsReconnect' | null {
-    if (connector.accounts.some((account) => account.setupRequired)) return 'needsSetup';
-
-    const ids = new Set(connector.accounts.map((account) => account.connectionId));
-
-    return health.some((result) => !result.healthy && ids.has(result.connectionId)) ? 'needsReconnect' : null;
 }

@@ -19,7 +19,7 @@ export function PageHeader({ title, summary, controls }: PageHeaderProps): React
 
     return (
         <>
-            <header className="sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b border-hair bg-bg px-4 py-2 md:min-h-14 md:px-5">
+            <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-x-1 border-b border-hair bg-bg px-4 py-2 md:min-h-14 md:flex-nowrap md:gap-x-2 md:px-5">
                 <div className="flex min-w-0 flex-1 flex-col md:flex-row md:flex-wrap md:items-center md:gap-x-3.5">
                     <h1 className="truncate text-lg font-semibold tracking-tight text-fg">{title}</h1>
                     {summary && (
@@ -28,7 +28,7 @@ export function PageHeader({ title, summary, controls }: PageHeaderProps): React
                         </p>
                     )}
                 </div>
-                {controls}
+                {controls && <div className="order-last basis-full md:order-none md:basis-auto">{controls}</div>}
                 <button
                     type="button"
                     onClick={() => setOverlay('search')}

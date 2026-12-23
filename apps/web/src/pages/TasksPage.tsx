@@ -115,7 +115,7 @@ export function TasksPage(): React.JSX.Element {
                     (isPhone ? (
                         <ul>
                             {tasks.map((task) => (
-                                <li key={task.id}>
+                                <li key={task.id} className="border-b border-hair">
                                     <TaskCard
                                         task={task}
                                         now={now}

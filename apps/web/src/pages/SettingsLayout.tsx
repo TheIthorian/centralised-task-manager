@@ -1,50 +1,56 @@
-import { Outlet, Link, useLocation } from 'react-router';
-import clsx from 'clsx';
+import { Link, Navigate, Outlet, useLocation } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Icon } from '@ctm/ui';
+import { ICON_BUTTON_CLASS } from '../components/layout/icon-button.js';
+import { SETTINGS_ITEMS } from '../components/layout/nav-items.js';
+import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery.js';
 
-const tabs = [
-    { label: 'Connectors', shortLabel: 'Connectors', icon: '🔌', path: '/settings/connectors' },
-    { label: 'Profile', shortLabel: 'Profile', icon: '👤', path: '/settings/profile' },
-    { label: 'Notifications', shortLabel: 'Alerts', icon: '🔔', path: '/settings/notifications' },
-    { label: 'Authorized Apps', shortLabel: 'Apps', icon: '🔑', path: '/settings/authorized-apps' },
-];
-
-/**
- * Settings shell with sub-nav: a 2x2 tap grid on mobile (all four sections
- * visible without scrolling), the original horizontal tab row on desktop.
- */
+/** Frame for the settings pages. The sidebar lists them; a phone gets a menu page and a way back to it. */
 export function SettingsLayout(): React.JSX.Element {
+    const { t } = useTranslation();
     const { pathname } = useLocation();
+    const current = SETTINGS_ITEMS.find((item) => item.path === pathname);
 
     return (
-        <div className="p-4 md:p-6">
-            <h1 className="text-2xl font-semibold text-fg mb-4">Settings</h1>
-
-            <div className="grid grid-cols-2 gap-2 mb-6 md:flex md:border-b md:border-line md:pb-2">
-                {tabs.map(({ label, shortLabel, icon, path }) => {
-                    const active = pathname === path;
-
-                    return (
-                        <Link
-                            key={path}
-                            to={path}
-                            aria-current={active ? 'page' : undefined}
-                            className={clsx(
-                                'flex items-center gap-2 min-h-11 px-3 font-semibold text-xs border border-line rounded-ctm',
-                                'md:min-h-0 md:px-4 md:py-1.5 md:text-sm',
-                                active
-                                    ? 'border-primary bg-primary text-primary-fg rounded-ctm'
-                                    : 'bg-panel text-fg md:shadow-none hover:bg-accent/40 dark:hover:bg-accent/20 rounded-ctm',
-                            )}
-                        >
-                            <span className="text-base leading-none md:hidden">{icon}</span>
-                            <span className="md:hidden">{shortLabel}</span>
-                            <span className="hidden md:inline whitespace-nowrap">{label}</span>
-                        </Link>
-                    );
-                })}
-            </div>
-
+        <>
+            <header className="sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-1 border-b border-hair bg-bg px-4 md:px-6">
+                {current && (
+                    <Link to="/settings" aria-label={t('settings.back')} className={`${ICON_BUTTON_CLASS} -ml-3 md:hidden`}>
+                        <Icon name="back" />
+                    </Link>
+                )}
+                <h1 className="text-lg font-semibold tracking-tight text-fg">
+                    <span className="hidden md:inline">{t('nav.settings')}</span>
+                    <span className="md:hidden">
+                        {current ? t(`settings.nav.${current.key}`) : t('nav.settings')}
+                    </span>
+                </h1>
+            </header>
             <Outlet />
-        </div>
+        </>
+    );
+}
+
+/** `/settings` itself: a menu on a phone, and the first page where the sidebar already is one. */
+export function SettingsIndex(): React.JSX.Element {
+    const { t } = useTranslation();
+    const isPhone = useMediaQuery(PHONE_QUERY);
+
+    if (!isPhone) return <Navigate to="/settings/connectors" replace />;
+
+    return (
+        <nav aria-label={t('nav.settings')}>
+            {SETTINGS_ITEMS.map(({ key, path, icon }) => (
+                <Link
+                    key={path}
+                    to={path}
+                    className="flex min-h-14 items-center gap-3 border-b border-hair px-4 text-[15px] font-medium text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+                >
+                    <Icon name={icon} />
+                    <span className="flex-1">{t(`settings.nav.${key}`)}</span>
+                    <Icon name="forward" className="text-muted" />
+                </Link>
+            ))}
+        </nav>
     );
 }

@@ -16,7 +16,7 @@ const mockApi = {
     getAccessToken: vi.fn(() => 'token-abc'),
     listConnectors: vi.fn(),
     getConnectorHealth: vi.fn(),
-    getAppConfig: vi.fn(),
+    listTasks: vi.fn(async () => []),
 };
 
 vi.mock('../auth/AuthContext.js', () => ({
@@ -41,13 +41,6 @@ describe('ConnectorsPage', () => {
         mockApi.getAccessToken.mockReturnValue('token-abc');
         mockApi.listConnectors.mockResolvedValue([]);
         mockApi.getConnectorHealth.mockResolvedValue([]);
-        mockApi.getAppConfig.mockResolvedValue({ mcpUrl: 'https://mcp.example.com' });
-    });
-
-    it('shows the MCP url served by the API', async () => {
-        const { findByTestId } = render(<ConnectorsPage />, { wrapper });
-
-        expect(await findByTestId('mcp-url')).toHaveTextContent('https://mcp.example.com');
     });
 
     // Regression: socket.io derives the namespace from the URI's pathname. `SyncGateway`

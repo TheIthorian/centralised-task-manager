@@ -49,7 +49,16 @@ const router = createBrowserRouter([
                         path: 'settings',
                         lazy: async () => ({ Component: (await import('./pages/SettingsLayout.js')).SettingsLayout }),
                         children: [
-                            { index: true, element: <Navigate to="/settings/connectors" replace /> },
+                            {
+                                index: true,
+                                lazy: async () => ({ Component: (await import('./pages/SettingsLayout.js')).SettingsIndex }),
+                            },
+                            {
+                                path: 'appearance',
+                                lazy: async () => ({
+                                    Component: (await import('./pages/AppearancePage.js')).AppearancePage,
+                                }),
+                            },
                             {
                                 path: 'connectors',
                                 lazy: async () => ({

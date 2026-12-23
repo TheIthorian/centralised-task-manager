@@ -39,6 +39,16 @@ export function DayPlanner({ plan, day, now, holding, onPlace }: DayPlannerProps
     const nowMinute = now.getHours() * 60 + now.getMinutes();
     const hours = Array.from({ length: (plan.to - plan.from) / 60 + 1 }, (_, index) => plan.from + index * 60);
 
+    // A short task is drawn taller than its length, so the gap after it starts below the drawing.
+    const gapBox = (gap: DayGap): { top: number; height: number } => {
+        const drawnTo = plan.blocks
+            .filter((block) => block.start < gap.start)
+            .map((block) => topOf(block.start) + Math.max(MIN_BLOCK_PX, (block.minutes / 60) * HOUR_PX));
+        const top = Math.max(topOf(gap.start), ...drawnTo) + 2;
+
+        return { top, height: topOf(gap.start + gap.minutes) - top - 2 };
+    };
+
     const minuteAt = (event: React.DragEvent): number => {
         const top = gridRef.current?.getBoundingClientRect().top ?? 0;
 
@@ -95,8 +105,7 @@ export function DayPlanner({ plan, day, now, holding, onPlace }: DayPlannerProps
                     gap={gap}
                     holding={holding}
                     startsAt={clock(gap.start)}
-                    top={topOf(gap.start) + 2}
-                    height={(gap.minutes / 60) * HOUR_PX - 4}
+                    {...gapBox(gap)}
                     onPlace={(taskId) => onPlace({ taskId, minute: gap.start })}
                 />
             ))}
@@ -110,7 +119,7 @@ export function DayPlanner({ plan, day, now, holding, onPlace }: DayPlannerProps
                 />
             ))}
 
-            {isToday && (
+            {isToday && nowMinute >= plan.from && nowMinute <= plan.to && (
                 <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 border-t border-warn"
