@@ -10,7 +10,7 @@ export function StatusPill({ status, children }: StatusPillProps): React.JSX.Ele
     return (
         <span
             className={clsx(
-                'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px]',
+                'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs',
                 status === 'ok' && 'bg-accent/15 text-accent',
                 status === 'warn' && 'bg-warn-bg text-warn',
                 status === 'neutral' && 'bg-nav-on-bg text-muted',

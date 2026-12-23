@@ -35,7 +35,7 @@ export function Sheet({
     labelledBy,
     dragHandleLabel,
     children,
-    desktopWidthClassName = 'md:w-[690px]',
+    desktopWidthClassName = 'md:w-[420px]',
 }: SheetProps): React.JSX.Element | null {
     const dialogRef = useRef<HTMLDivElement>(null);
     const dragStartRef = useRef<number | null>(null);
@@ -143,7 +143,7 @@ export function Sheet({
                 onKeyDown={handleKeyDown}
                 style={dragOffset ? { transform: `translateY(${dragOffset}px)` } : undefined}
                 className={clsx(
-                    'relative z-10 flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-overlay bg-panel text-fg',
+                    'relative z-10 flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-overlay bg-raised text-fg',
                     'md:max-h-none md:h-full md:rounded-none md:border-l md:border-line md:shadow-overlay',
                     desktopWidthClassName,
                     !dragging && 'motion-safe:transition-transform motion-safe:duration-surface',

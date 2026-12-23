@@ -20,16 +20,15 @@ export function SegmentedControl<T extends string>({
     onChange,
 }: SegmentedControlProps<T>): React.JSX.Element {
     return (
-        <fieldset role="radiogroup" aria-label={label} className="inline-flex overflow-hidden rounded-ctm border border-line">
+        <fieldset role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-0.5 rounded-[8px] bg-nav-on-bg p-[3px]">
             {options.map((option) => (
                 <label
                     key={option.value}
                     className={clsx(
-                        'inline-flex h-11 cursor-pointer items-center border-r border-line px-3 text-[11px] md:h-8',
-                        'last:border-r-0',
+                        'inline-flex h-11 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-[6px] px-3 text-[13px] font-medium md:h-[30px]',
                         'transition-colors duration-press',
                         'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-accent',
-                        option.value === value ? 'bg-accent text-accent-fg' : 'bg-panel text-muted hover:text-fg',
+                        option.value === value ? 'bg-segment text-fg shadow-[0_1px_2px_rgb(20_28_40/0.16)]' : 'text-muted hover:text-fg',
                     )}
                 >
                     <input

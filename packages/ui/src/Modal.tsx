@@ -63,7 +63,7 @@ export function Modal({
                 className={clsx(
                     'relative z-10 w-full',
                     widthClassName,
-                    'border border-line bg-panel text-fg md:rounded-ctm md:shadow-overlay',
+                    'border border-line bg-raised text-fg md:rounded-ctm md:shadow-overlay',
                     'p-6',
                     leaving
                         ? [

@@ -115,7 +115,7 @@ OpenAPI document. See each app's README before changing either.
 
 Design tokens and presentational components. A component belongs here if it can be described without mentioning the API; `apps/web` keeps routing, queries, URL state and side effects.
 
-- Tokens live in `packages/ui/src/styles/tokens.css` (Quiet Slate, both themes) and are imported by `apps/web/src/index.css` and the Storybook preview.
+- Tokens live in `packages/ui/src/styles/tokens.css` (Daybook, both themes) and are imported by `apps/web/src/index.css` and the Storybook preview.
 - Every component ships three co-located files: `Name.tsx`, `Name.spec.tsx`, `Name.stories.tsx`. No story means not finished.
 - Specs assert behaviour only — role, accessible name, ARIA state, keyboard, callbacks, plus `expect(await axe(container)).toHaveNoViolations()`. **Never assert Tailwind class strings or DOM snapshots:** those change with every design pass. Token correctness is judged in Storybook.
 - `packages/ui` never imports i18next. Copy arrives as props.

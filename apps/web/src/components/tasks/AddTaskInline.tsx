@@ -72,7 +72,7 @@ export function AddTaskInline({ onAdd, isPending = false, open, onOpenChange }: 
                         onClick={() => setPriority(p)}
                         aria-pressed={priority === p}
                         className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] transition-colors duration-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                            priority === p ? 'border-accent bg-accent text-accent-fg rounded-ctm' : 'border-line bg-panel text-muted rounded-ctm'
+                            priority === p ? 'border-primary bg-primary text-primary-fg rounded-ctm' : 'border-line bg-panel text-muted rounded-ctm'
                         }`}
                     >
                         P{p}

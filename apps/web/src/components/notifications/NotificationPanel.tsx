@@ -114,7 +114,7 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element |
                         {unread.length > 0 && (
                             <span
                                 aria-label={t('notifications.panel.unreadCount', { count: unread.length })}
-                                className="ml-2 rounded-full bg-accent text-accent-fg text-xs font-semibold px-1.5 py-0.5"
+                                className="ml-2 rounded-full bg-primary text-primary-fg text-xs font-semibold px-1.5 py-0.5"
                             >
                                 {unread.length}
                             </span>
@@ -173,7 +173,7 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element |
                                 )}
                                 <p className="text-xs text-fg/30 mt-1">{new Date(n.createdAt).toLocaleString()}</p>
                             </div>
-                            {!n.read && <span className="w-2 h-2 rounded-full bg-accent shrink-0 mt-1.5" />}
+                            {!n.read && <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5" />}
                         </button>
                     ))}
                 </div>

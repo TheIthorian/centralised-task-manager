@@ -72,7 +72,7 @@ export function CalendarMonth({
                         <span
                             className={clsx(
                                 'self-start rounded-full px-1.5 text-xs tabular-nums',
-                                key === todayKey ? 'bg-accent font-semibold text-accent-fg' : 'text-muted',
+                                key === todayKey ? 'bg-primary font-semibold text-primary-fg' : 'text-muted',
                             )}
                         >
                             {date.getDate()}
@@ -94,7 +94,7 @@ export function CalendarMonth({
                                 {dayNumber}
                                 <span aria-hidden="true" className="flex h-1.5 items-center gap-0.5">
                                     {dayTasks.slice(0, VISIBLE_PER_DAY).map((task) => (
-                                        <span key={task.id} className="h-1.5 w-1.5 rounded-full bg-accent" />
+                                        <span key={task.id} className="h-1.5 w-1.5 rounded-full bg-primary" />
                                     ))}
                                 </span>
                             </button>

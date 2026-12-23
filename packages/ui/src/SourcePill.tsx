@@ -16,16 +16,16 @@ export function SourcePill({ brand, label, iconOnly = false }: SourcePillProps):
             <span
                 role="img"
                 aria-label={label}
-                className="inline-flex items-center justify-center rounded-[4px] bg-nav-on-bg p-1"
+                className="inline-flex items-center justify-center p-0.5"
             >
-                {brand ? <BrandIcon brand={brand} size={12} /> : <span className="text-[10px] text-muted">{label}</span>}
+                {brand ? <BrandIcon brand={brand} size={14} /> : <span className="text-[10px] text-muted">{label}</span>}
             </span>
         );
     }
 
     return (
-        <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-nav-on-bg px-2 py-0.5 text-[10px] text-muted">
-            {brand && <BrandIcon brand={brand} size={11} />}
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+            {brand && <BrandIcon brand={brand} size={14} />}
             {label}
         </span>
     );

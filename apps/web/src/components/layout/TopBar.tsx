@@ -32,7 +32,7 @@ export function TopBar(): React.JSX.Element {
                         // than silently swapping the number.
                         key={unreadCount}
                         aria-live="polite"
-                        className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[9px] font-semibold leading-none text-accent-fg motion-safe:animate-[ctm-pop_var(--duration-surface)_var(--ease-surface)]"
+                        className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-fg motion-safe:animate-[ctm-pop_var(--duration-surface)_var(--ease-surface)]"
                     >
                         {unreadCount > 99 ? '99+' : unreadCount}
                     </span>

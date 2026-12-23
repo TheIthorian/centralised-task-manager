@@ -219,10 +219,10 @@ export function OAuthConsentPage(): React.JSX.Element {
                                         >
                                             <div
                                                 className={`w-4 h-4 border border-line flex-shrink-0 flex items-center justify-center ${
-                                                    checked ? 'bg-accent' : 'bg-panel'
+                                                    checked ? 'bg-primary' : 'bg-panel'
                                                 }`}
                                             >
-                                                {checked && <div className="w-2 h-2 bg-accent-fg" />}
+                                                {checked && <div className="w-2 h-2 bg-primary-fg" />}
                                             </div>
                                             <span className="text-xs font-medium text-fg">{entry.label}</span>
                                         </button>

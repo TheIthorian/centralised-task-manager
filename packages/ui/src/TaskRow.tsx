@@ -169,7 +169,7 @@ export function TaskRow({
             {canSnooze && swipeLabels && (
                 <span
                     aria-hidden="true"
-                    className="absolute inset-y-0 left-0 flex w-24 items-center justify-center bg-accent text-[11px] font-medium text-accent-fg"
+                    className="absolute inset-y-0 left-0 flex w-24 items-center justify-center bg-primary text-[11px] font-medium text-primary-fg"
                 >
                     {swipeLabels.snooze}
                 </span>
@@ -211,11 +211,11 @@ export function TaskRow({
                     className={clsx(
                         // The truncation lives on the inner span: overflow hidden on the
                         // button itself would clip the grown hit area away.
-                        'relative min-w-0 text-left text-[13.5px] text-fg',
+                        'relative min-w-0 text-left text-sm font-medium text-fg',
                         // The label grows its hit area rather than its box, which would push
                         // the metadata line further down the row.
                         'before:absolute before:-inset-y-3 before:inset-x-0 before:content-[""] md:before:hidden',
-                        onOpen && 'cursor-pointer hover:underline',
+                        onOpen && 'cursor-pointer',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     )}
                 >
@@ -226,7 +226,7 @@ export function TaskRow({
                         <SourcePill brand={source.brand} label={source.label} iconOnly />
                     </span>
                 )}
-                <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tabular-nums md:col-start-3 md:row-start-1 md:flex-nowrap md:whitespace-nowrap">
+                <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] tabular-nums md:col-start-3 md:row-start-1 md:flex-nowrap md:whitespace-nowrap">
                     {priorityLabel && (
                         <Badge variant={priorityTone === 'warn' ? 'priority' : 'neutral'}>{priorityLabel}</Badge>
                     )}
@@ -236,7 +236,7 @@ export function TaskRow({
                         </span>
                     )}
                     {due && (
-                        <span className={clsx(due.overdue ? 'rounded-[4px] bg-warn-bg px-2 py-0.5 text-warn' : 'text-muted')}>
+                        <span className={clsx(due.overdue ? 'text-warn' : 'text-muted')}>
                             {due.label}
                         </span>
                     )}

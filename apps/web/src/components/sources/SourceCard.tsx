@@ -131,7 +131,7 @@ function AccountRow({
                         {syncJob?.stage ? (STAGE_LABEL[syncJob.stage] ?? 'Working…') : 'Starting…'}
                     </p>
                     <div className="w-full h-1.5 bg-fg/10 dark:bg-white/10 overflow-hidden">
-                        <div className="h-full bg-accent animate-pulse w-full" />
+                        <div className="h-full bg-primary animate-pulse w-full" />
                     </div>
                 </div>
             )}

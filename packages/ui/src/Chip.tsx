@@ -10,9 +10,9 @@ type ChipProps = {
 /** Pill-shaped filter or range toggle. Renders as static text when no handler is given. */
 export function Chip({ label, selected = false, onToggle, icon }: ChipProps): React.JSX.Element {
     const shape = clsx(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px]',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
         'transition-colors duration-press',
-        selected ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-panel text-muted',
+        selected ? 'border-primary bg-primary text-primary-fg' : 'border-line bg-panel text-muted',
     );
     const mark = icon ? <span aria-hidden="true">{icon}</span> : null;
 

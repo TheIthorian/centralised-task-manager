@@ -42,7 +42,7 @@ export function CalendarColumns({
                         <div
                             className={clsx(
                                 'border-b border-line px-2 py-1.5 text-center text-[11px] uppercase tracking-[0.08em]',
-                                isToday ? 'bg-accent font-semibold text-accent-fg' : 'bg-nav-on-bg text-muted',
+                                isToday ? 'bg-primary font-semibold text-primary-fg' : 'bg-nav-on-bg text-muted',
                             )}
                         >
                             {headingFormat.format(date)}

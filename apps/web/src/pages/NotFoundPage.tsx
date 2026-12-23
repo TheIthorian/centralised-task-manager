@@ -43,7 +43,7 @@ export function NotFoundPage(): React.JSX.Element {
                     </button>
                     <Link
                         to="/tasks"
-                        className="inline-flex items-center justify-center gap-2 border border-line font-semibold uppercase tracking-[0.12em] text-sm px-4 py-2 bg-fg dark:bg-accent text-accent-fg transition-all duration-100 hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-none rounded-ctm"
+                        className="inline-flex items-center justify-center gap-2 border border-line font-semibold uppercase tracking-[0.12em] text-sm px-4 py-2 bg-fg dark:bg-primary text-primary-fg transition-all duration-100 hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-none rounded-ctm"
                     >
                         Go to Tasks
                     </Link>

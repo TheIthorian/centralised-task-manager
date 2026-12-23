@@ -206,7 +206,7 @@ export function ConnectorsPage(): React.JSX.Element {
             {!isLoading &&
                 !isError &&
                 connectors.filter((c) => c.connectorType === ConnectorType.TaskSync).length === 0 && (
-                    <div className="bg-accent border border-line p-6 text-center rounded-ctm">
+                    <div className="bg-primary border border-line p-6 text-center rounded-ctm">
                         <p className="font-semibold text-fg text-lg">No Sources Available.</p>
                         <p className="font-medium text-muted text-sm mt-1">
                             No integrations are configured on this server.

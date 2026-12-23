@@ -14,7 +14,7 @@ where the context is.
 
 ## Tokens
 
-`src/styles/tokens.css` holds the Quiet Slate palette as Tailwind v4 `@theme` custom
+`src/styles/tokens.css` holds the Daybook palette as Tailwind v4 `@theme` custom
 properties, with the dark values under `:where(.dark)`. Both consumers import it:
 `apps/web/src/index.css` and the Storybook preview.
 
