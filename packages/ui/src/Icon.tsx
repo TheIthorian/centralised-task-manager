@@ -11,6 +11,7 @@ const PATHS = {
     close: 'M4 4l8 8M12 4l-8 8',
     back: 'M10 3L5 8l5 5',
     forward: 'M6 3l5 5-5 5',
+    expand: 'M3 6l5 5 5-5',
     repeat: 'M3 7V6a2 2 0 0 1 2-2h8M11 2l2 2-2 2M13 9v1a2 2 0 0 1-2 2H3M5 14l-2-2 2-2',
     link: 'M6.5 9.5l3-3M7 4.5l1.5-1.5a3 3 0 0 1 4.5 4.5L11.5 9M9 11.5L7.5 13A3 3 0 0 1 3 8.5L4.5 7',
     apps: 'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM11.5 9v5M9 11.5h5',
