@@ -22,14 +22,14 @@ const CLI_SCOPES = [
 ];
 
 /**
- * Loopback redirect URIs are matched host-only (RFC 8252 §7.3), so the CLI's ephemeral
- * callback port needs no registration.
+ * The port of a loopback redirect URI is ignored when matching (RFC 8252 §7.3), so the CLI's
+ * ephemeral callback port needs no registration.
  */
 export const FIRST_PARTY_CLIENTS: FirstPartyClient[] = [
     {
         clientId: CLI_CLIENT_ID,
         clientName: 'CTM CLI',
-        redirectUris: ['http://127.0.0.1', 'http://localhost'],
+        redirectUris: ['http://127.0.0.1/callback'],
         scopes: CLI_SCOPES,
     },
 ];
