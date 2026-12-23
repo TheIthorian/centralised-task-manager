@@ -40,7 +40,7 @@ const router = createBrowserRouter([
                     Component: (await import('./components/layout/ProtectedShell.js')).ProtectedShell,
                 }),
                 children: [
-                    { index: true, element: <Navigate to="/day" replace /> },
+                    { index: true, element: <Navigate to="/tasks" replace /> },
                     { path: 'day', lazy: async () => ({ Component: (await import('./pages/DayPage.js')).DayPage }) },
                     { path: 'week', lazy: async () => ({ Component: (await import('./pages/WeekPage.js')).WeekPage }) },
                     {

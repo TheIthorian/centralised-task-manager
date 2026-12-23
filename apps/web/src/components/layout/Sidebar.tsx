@@ -18,7 +18,7 @@ export function Sidebar(): React.JSX.Element {
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col overflow-y-auto border-r border-hair bg-nav-bg px-3 py-3 md:flex">
             {inSettings ? (
                 <>
-                    <Link to="/day" className={LINK_CLASS}>
+                    <Link to="/tasks" className={LINK_CLASS}>
                         <Icon name="back" />
                         {t('nav.backToTasks')}
                     </Link>
