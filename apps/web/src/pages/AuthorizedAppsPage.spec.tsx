@@ -87,12 +87,13 @@ describe('AuthorizedAppsPage', () => {
     it('renders declared metadata as text, never as links or images', async () => {
         mockApi.getAuthorizedApps.mockResolvedValue([appWithMetadata]);
 
-        const { container } = render(<AuthorizedAppsPage />, { wrapper });
+        render(<AuthorizedAppsPage />, { wrapper });
 
-        await screen.findByText('https://example.com/tos');
+        const app = (await screen.findByText('https://example.com/tos')).closest('li');
 
+        expect(app).toHaveTextContent('Metadata App');
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
-        expect(container.querySelector('img')).toBeNull();
+        expect(app?.querySelector('img')).toBeNull();
     });
 
     it('renders the logo this server serves, never the URL the app declared', async () => {

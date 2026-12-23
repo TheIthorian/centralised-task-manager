@@ -544,21 +544,27 @@
         }
     },
     "apps": {
-        "assistant": "Assistant",
-        "addTo": "Add to {{name}}",
-        "copyAddress": "Copy address",
-        "steps": {
-            "claude": "Copies the address and opens Claude. Choose Add custom connector and paste it.",
-            "claude-code": "Copies a command. Run it in your terminal, then use /mcp in Claude Code to sign in.",
-            "cursor": "Cursor asks you to confirm, then to sign in.",
-            "vscode": "VS Code asks you to confirm, then to sign in.",
-            "chatgpt": "Copies the address and opens ChatGPT. Add a connector and paste it."
-        },
         "title": "Assistants and apps",
         "description": "Let Claude or another assistant read and manage your tasks. Each one asks for your approval first.",
         "withAccess": "Apps with access",
         "none": "No apps have access.",
-        "loadFailed": "Could not load your apps"
+        "loadFailed": "Could not load your apps",
+        "connectTitle": "Connect an assistant",
+        "steps": {
+            "claude": "Copies the address and opens Claude's settings. Add a custom connector and paste it.",
+            "claude-code": "Copies a command. Run it in Terminal, then type /mcp to sign in.",
+            "cursor": "Opens Cursor, where you can confirm the connection and sign in.",
+            "vscode": "Opens VS Code, where you can confirm the connection and sign in.",
+            "chatgpt": "Copies the address and opens ChatGPT's settings. Add a connector and paste it."
+        },
+        "connect": "Connect",
+        "connectName": "Connect {{name}}",
+        "copyCommand": "Copy command",
+        "other": "Another assistant",
+        "otherStep": "Paste this address into your assistant's MCP settings.",
+        "copyAddress": "Copy address",
+        "addressCopied": "Address copied. Paste it in {{name}}'s settings.",
+        "commandCopied": "Command copied. Run it in Terminal, then type /mcp to sign in."
     },
     "auth": {
         "name": "Name",
