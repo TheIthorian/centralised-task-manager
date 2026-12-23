@@ -302,7 +302,11 @@ export class WebApiClient {
 
     /** Public metadata for an OAuth client, so the consent screen can say who is asking. */
     async getOAuthClientInfo({ clientId }: { clientId: string }): Promise<OAuthClientInfoDto> {
-        return this.execute({ request: () => this.apiClient.getOAuthClientInfo({ clientId }) });
+        return this.execute({
+            request: () => this.apiClient.getOAuthClientInfo({ clientId }),
+            // The consent screen reports a failed lookup inline, with a retry.
+            toastOnError: false,
+        });
     }
 
     /**

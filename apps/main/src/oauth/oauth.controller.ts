@@ -80,26 +80,7 @@ export class OAuthController {
         // Routine protocol detail: interesting while debugging a client, noise in an incident.
         this.logger.debug({ clientId: query.client_id ?? null }, 'Authorization request received');
 
-        const client = await this.oauthClient.resolveByClientId(query.client_id);
-
-        if (!client) {
-            this.logger.warn({ clientId: query.client_id }, 'Authorization request from unknown client');
-
-            throw new BadRequestException('Unrecognised client');
-        }
-
-        if (!isRedirectUriPermitted(client.redirectUris, query.redirect_uri)) {
-            this.logger.warn(
-                {
-                    clientId: query.client_id,
-                    redirectUri: query.redirect_uri,
-                    registeredRedirectUris: client.redirectUris,
-                },
-                'Authorization request with an unregistered redirect_uri',
-            );
-
-            throw new BadRequestException('redirect_uri not permitted for this client');
-        }
+        await this.assertRedirectPermitted(query);
 
         const requestedScopes = (query.scope ?? 'openid').split(/\s+/);
         const selectedScopes = body.selected_scopes ? body.selected_scopes.split(/\s+/) : requestedScopes;
@@ -115,21 +96,24 @@ export class OAuthController {
 
         await this.oauthClient.markUsed({ clientId: query.client_id });
 
-        const redirectUrl = new URL(query.redirect_uri);
-        redirectUrl.searchParams.set('code', code);
-        // RFC 9207: lets the client confirm which authorization server answered before it sends
-        // the code to a token endpoint.
-        redirectUrl.searchParams.set('iss', this.config.getOrThrow<string>('REDIRECT_BASE_URL'));
+        await this.sendToClient({ query, result: { code }, accept, res });
+    }
 
-        if (query.state) redirectUrl.searchParams.set('state', query.state);
-
-        if (accept.includes('application/json')) {
-            await res.status(200).send({ location: redirectUrl.toString() });
-
-            return;
-        }
-
-        res.redirect(redirectUrl.toString());
+    /**
+     * Refuses an authorization request on the user's behalf, telling the client so with
+     * `error=access_denied` (RFC 6749 §4.1.2.1). Issues no code and records no grant.
+     */
+    @ApiExcludeEndpoint()
+    @Post('authorize/deny')
+    @HttpCode(302)
+    @UseGuards(JwtAuthGuard)
+    async authorizeDeny(
+        @ValidatedQuery(AuthorizeQueryDto) query: AuthorizeQueryDto,
+        @Res() res: FastifyReply,
+        @ValidatedHeader({ name: 'accept', schema: acceptHeaderSchema }) accept: string,
+    ): Promise<void> {
+        await this.assertRedirectPermitted(query);
+        await this.sendToClient({ query, result: { error: 'access_denied' }, accept, res });
     }
 
     /**
@@ -219,5 +203,65 @@ export class OAuthController {
     @UseGuards(JwtAuthGuard)
     async userinfo(@Request() req: { user: JwtPayload }): Promise<object> {
         return { sub: req.user.sub, email: req.user.email };
+    }
+
+    /**
+     * Rejects a request whose client is unknown or whose `redirect_uri` that client did not
+     * register. RFC 6749 §4.1.2.1: such a request must never redirect, not even with an error.
+     *
+     * @throws {BadRequestException} when the redirect must not be followed.
+     */
+    private async assertRedirectPermitted(query: AuthorizeQueryDto): Promise<void> {
+        const client = await this.oauthClient.resolveByClientId(query.client_id);
+
+        if (!client) {
+            this.logger.warn({ clientId: query.client_id }, 'Authorization request from unknown client');
+
+            throw new BadRequestException('Unrecognised client');
+        }
+
+        if (!isRedirectUriPermitted(client.redirectUris, query.redirect_uri)) {
+            this.logger.warn(
+                {
+                    clientId: query.client_id,
+                    redirectUri: query.redirect_uri,
+                    registeredRedirectUris: client.redirectUris,
+                },
+                'Authorization request with an unregistered redirect_uri',
+            );
+
+            throw new BadRequestException('redirect_uri not permitted for this client');
+        }
+    }
+
+    /** Sends the browser back to an already permitted `redirect_uri` with the authorization result. */
+    private async sendToClient({
+        query,
+        result,
+        accept,
+        res,
+    }: {
+        query: AuthorizeQueryDto;
+        result: { code: string } | { error: 'access_denied' };
+        accept: string;
+        res: FastifyReply;
+    }): Promise<void> {
+        const redirectUrl = new URL(query.redirect_uri);
+
+        for (const [name, value] of Object.entries(result)) redirectUrl.searchParams.set(name, value);
+
+        // RFC 9207: lets the client confirm which authorization server answered before it acts on
+        // the response.
+        redirectUrl.searchParams.set('iss', this.config.getOrThrow<string>('REDIRECT_BASE_URL'));
+
+        if (query.state) redirectUrl.searchParams.set('state', query.state);
+
+        if (accept.includes('application/json')) {
+            await res.status(200).send({ location: redirectUrl.toString() });
+
+            return;
+        }
+
+        res.redirect(redirectUrl.toString());
     }
 }

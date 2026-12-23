@@ -373,6 +373,17 @@
             "required": "Always included",
             "submit": "Allow access",
             "submitting": "Allowing…",
+            "deny": "Deny access",
+            "denying": "Denying…",
+            "checkingApp": "Checking app…",
+            "appLookupFailed": {
+                "title": "Could not check the app",
+                "body": "Access cannot be allowed. Try again."
+            },
+            "missingApp": {
+                "title": "This link does not name an app",
+                "body": "Access cannot be allowed. Start again from the app."
+            },
             "redirectNote": "You will go back to the app afterwards.",
             "sessionExpired": "Session expired. Please refresh and try again.",
             "failed": "Something went wrong. Please try again.",
