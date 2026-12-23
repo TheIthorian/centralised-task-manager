@@ -21,8 +21,8 @@
     },
     "devDependencies": {
         "@ctm/tsconfig": "workspace:*",
-        "@swc/core": "1.16.0",
-        "@types/node": "26.2.0",
+        "@swc/core": "1.16.31",
+        "@types/node": "26.6.12",
         "mongoose": "9.13.6",
         "typescript": "6.0.3",
         "unplugin-swc": "1.5.11",
