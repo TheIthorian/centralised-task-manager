@@ -3,10 +3,10 @@ import type { IconName } from '@ctm/ui';
 type NavItem<K extends string> = { key: K; path: string; icon: IconName };
 
 export const VIEW_ITEMS = [
+    { key: 'tasks', path: '/tasks', icon: 'list' },
     { key: 'day', path: '/day', icon: 'day' },
     { key: 'week', path: '/week', icon: 'week' },
     { key: 'timeline', path: '/timeline', icon: 'timeline' },
-    { key: 'tasks', path: '/tasks', icon: 'list' },
 ] as const satisfies readonly NavItem<string>[];
 
 export const SETTINGS_ITEMS = [
