@@ -302,7 +302,7 @@ PR descriptions use exactly three headings, in this order, and stay concise:
 
 No other headings. Keep each section short; the diff carries the detail.
 
-**Long-lived feature branches skip PRs.** Commit straight to the branch until the work is finished. The UI migration to the Daybook design lives on `feat/daybook-ui`, branched from `main`.
+**Long-lived feature branches skip PRs until the end.** Commit straight to the branch while the work is in progress, then open one PR to `main`.
 
 ## Environment Variables
 
