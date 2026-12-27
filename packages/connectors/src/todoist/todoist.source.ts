@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { type Logger, HttpClient } from '@ctm/http-client';
+import { ExternalServiceError } from '@ctm/errors';
 
-import { TaskConnectorName } from '../types.js';
+import { truncateToDay, toDateString, toDueString, isDateOnly } from '../due-date.js';
+import { TaskConnectorName, TaskField } from '../types.js';
 import type {
     CreateTaskDto,
     ExternalTaskSource,
@@ -8,9 +11,15 @@ import type {
     OAuthTokens,
     RemoteChanges,
     RemoteTask,
-    UpdateTaskDto,
+    TaskFields,
+    UpdateTaskParams,
 } from '../types.js';
-import type { TodoistSyncItemsResponse, TodoistTask } from './todoist.types.js';
+import type {
+    TodoistCommand,
+    TodoistCommandsResponse,
+    TodoistSyncItemsResponse,
+    TodoistTask,
+} from './todoist.types.js';
 import { todoistStringToRrule, rruleToTodoistString } from './todoist-recurrence.js';
 
 /** Central's lowest priority, which is what Todoist calls normal and gives every task by default. */
@@ -27,6 +36,7 @@ export type TodoistTaskSourceConfig = {
 /** Manage tasks that live in Todoist */
 export class TodoistTaskSource implements ExternalTaskSource {
     readonly name = TaskConnectorName.Todoist;
+    readonly writableFields: ReadonlySet<TaskField> = new Set(Object.values(TaskField));
 
     private readonly http: HttpClient;
 
@@ -47,6 +57,7 @@ export class TodoistTaskSource implements ExternalTaskSource {
 
         return {
             tasks: res.items.filter((t) => !t.is_deleted).map((t) => this.toRemoteTask(t)),
+            deletedSourceIds: res.items.filter((t) => t.is_deleted).map((t) => t.id),
             cursor: res.sync_token,
         };
     }
@@ -83,46 +94,45 @@ export class TodoistTaskSource implements ExternalTaskSource {
         return this.toRemoteTask(created);
     }
 
-    /** Update an existing task in Todoist. */
-    async updateTask(tokens: OAuthTokens, sourceId: string, patch: UpdateTaskDto): Promise<RemoteTask> {
-        const body: Record<string, unknown> = {
-            content: patch.title,
-            description: patch.description,
-            priority: patch.priority === undefined ? undefined : flipPriority(patch.priority),
-        };
+    /** Update, complete or reopen a task. Completing a recurring task moves it to its next date. */
+    async updateTask({ tokens, sourceId, changes }: UpdateTaskParams): Promise<TaskField[]> {
+        const commands: TodoistCommand[] = [];
+        const args = toUpdateArgs(changes);
 
-        if (patch.due !== undefined) {
-            if (patch.due === null) {
-                body['due_date'] = null;
-            } else {
-                body['due_date'] = patch.due.date.toISOString().split('T')[0];
-
-                if (patch.due.recurrence) {
-                    body['due_string'] = rruleToTodoistString(patch.due.recurrence);
-                }
-            }
+        if (Object.keys(args).length > 0) {
+            commands.push({ type: 'item_update', uuid: randomUUID(), args: { id: sourceId, ...args } });
         }
 
-        if (patch.deadlineDate !== undefined) {
-            body['deadline'] = patch.deadlineDate ? { date: patch.deadlineDate.toISOString().split('T')[0] } : null;
+        if (changes.status) {
+            const type = changes.status === 'done' ? 'item_close' : 'item_uncomplete';
+
+            commands.push({ type, uuid: randomUUID(), args: { id: sourceId } });
         }
 
-        if (patch.duration !== undefined) {
-            body['duration'] = patch.duration?.amount ?? null;
-            body['duration_unit'] = patch.duration?.unit ?? null;
+        if (commands.length === 0) return [];
+
+        const res = await this.http.post<TodoistCommandsResponse>(
+            '/sync',
+            { commands: JSON.stringify(commands) },
+            { Authorization: `Bearer ${tokens.accessToken}` },
+        );
+
+        // A rejected command still answers 200, with the reason in its own status.
+        for (const status of Object.values(res.sync_status)) {
+            if (status !== 'ok') throw new ExternalServiceError(this.name, status.error, status.http_code ?? null);
         }
 
-        // Todoist REST v2 uses POST (not PATCH) for task updates
-        const updated = await this.http.post<TodoistTask>(`/tasks/${sourceId}`, body, {
-            Authorization: `Bearer ${tokens.accessToken}`,
-        });
-
-        return this.toRemoteTask(updated);
+        return Object.keys(changes) as TaskField[];
     }
 
-    /** Mark a task as complete by posting to the close endpoint. */
-    async completeTask(tokens: OAuthTokens, sourceId: string): Promise<void> {
-        await this.http.post<void>(`/tasks/${sourceId}/close`, {}, { Authorization: `Bearer ${tokens.accessToken}` });
+    /** Todoist has no empty priority, and its deadlines carry no time. */
+    toSourceFields(fields: TaskFields): TaskFields {
+        return {
+            ...fields,
+            description: fields.description || null,
+            priority: fields.priority ?? LOWEST_PRIORITY,
+            deadline: fields.deadline && truncateToDay(fields.deadline),
+        };
     }
 
     /** Permanently delete a task from Todoist. */
@@ -150,6 +160,7 @@ export class TodoistTaskSource implements ExternalTaskSource {
             duration: task.duration ?? null,
             parentSourceId: task.parent_id,
             tags: task.labels,
+            updatedAt: task.updated_at ? new Date(task.updated_at) : null,
         };
     }
 }
@@ -157,4 +168,24 @@ export class TodoistTaskSource implements ExternalTaskSource {
 /** Todoist's API counts up to 4 (urgent) while Central counts down to 1 (highest), so one formula converts both ways. */
 function flipPriority(priority: number): number {
     return 5 - priority;
+}
+
+/** The `item_update` arguments for the given changes. Null clears a value; an absent key leaves it alone. */
+function toUpdateArgs(changes: Partial<TaskFields>): Record<string, unknown> {
+    const { title, description, priority, tags, due, deadline, duration } = changes;
+
+    return {
+        ...(title !== undefined && { content: title }),
+        ...(description !== undefined && { description: description ?? '' }),
+        ...(priority !== undefined && { priority: flipPriority(priority ?? LOWEST_PRIORITY) }),
+        ...(tags !== undefined && { labels: tags }),
+        ...(due !== undefined && {
+            due: due && {
+                date: toDueString(due),
+                ...(!isDateOnly(due.date) && { timezone: due.timezone ?? 'UTC' }),
+            },
+        }),
+        ...(deadline !== undefined && { deadline: deadline && { date: toDateString(deadline) } }),
+        ...(duration !== undefined && { duration }),
+    };
 }

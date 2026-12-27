@@ -56,7 +56,24 @@ export type RemoteTask = {
     duration: Duration | null;
     parentSourceId: string | null;
     tags: string[];
+    /** When the task last changed at the source, or null when the source does not say. */
+    updatedAt: Date | null;
 };
+
+/** A task field that can be kept in step with a source. */
+export enum TaskField {
+    Title = 'title',
+    Description = 'description',
+    Status = 'status',
+    Priority = 'priority',
+    Tags = 'tags',
+    Due = 'due',
+    Deadline = 'deadline',
+    Duration = 'duration',
+}
+
+/** The values of every syncable field. */
+export type TaskFields = Pick<RemoteTask, `${TaskField}`>;
 
 /** OAuth2 token set stored per connected user. */
 export type OAuthTokens = {
@@ -78,17 +95,6 @@ export type AccountIdentity = {
 /** Payload for creating a new remote task. */
 export type CreateTaskDto = {
     title: string;
-    description?: string;
-    due?: { date: Date; timezone?: string; recurrence?: string };
-    deadlineDate?: Date;
-    duration?: Duration;
-    /** 1 (highest) to 4 (lowest). Adapters convert to the provider's own scale. */
-    priority?: number;
-};
-
-/** Partial update payload for an existing remote task. */
-export type UpdateTaskDto = {
-    title?: string;
     description?: string;
     due?: { date: Date; timezone?: string; recurrence?: string };
     deadlineDate?: Date;
@@ -145,6 +151,8 @@ export type HealthCheckResult = {
 /** What a source reports has changed, and where to resume from next time. */
 export type RemoteChanges = {
     tasks: RemoteTask[];
+    /** Tasks deleted since the cursor. Always empty for a source that does not report deletions. */
+    deletedSourceIds: string[];
     /** Opaque to everything but the adapter that issued it. */
     cursor: string;
 };
@@ -157,9 +165,25 @@ export type FetchChangesParams = {
     cursor: string | null;
 };
 
+/** A change to one existing remote task. */
+export type UpdateTaskParams = {
+    tokens: OAuthTokens;
+    sourceId: string;
+    /** Only the fields to change, all of them among the source's `writableFields`. */
+    changes: Partial<TaskFields>;
+    connectionDetails?: Record<string, unknown>;
+};
+
 /** Task CRUD contract for connectors that read and write remote tasks. */
 export type ExternalTaskSource = {
     readonly name: TaskConnectorName;
+    /** The fields `updateTask` can change at this source. */
+    readonly writableFields: ReadonlySet<TaskField>;
+    /**
+     * What the source would report back after being given `fields`. Sources drop detail they cannot
+     * hold, such as a time of day, and without this that loss looks like a change on their side.
+     */
+    toSourceFields(fields: TaskFields): TaskFields;
     /** Fetch tasks that changed since `cursor`, or every task when it is null. */
     fetchChanges(params: FetchChangesParams): Promise<RemoteChanges>;
     /** Create a new task and return the created representation. */
@@ -168,15 +192,11 @@ export type ExternalTaskSource = {
         task: CreateTaskDto,
         connectionDetails?: Record<string, unknown>,
     ): Promise<RemoteTask>;
-    /** Apply a partial update to an existing task and return the updated representation. */
-    updateTask(
-        tokens: OAuthTokens,
-        sourceId: string,
-        patch: UpdateTaskDto,
-        connectionDetails?: Record<string, unknown>,
-    ): Promise<RemoteTask>;
-    /** Mark a task as complete. */
-    completeTask(tokens: OAuthTokens, sourceId: string, connectionDetails?: Record<string, unknown>): Promise<void>;
+    /**
+     * Change some fields of an existing task, including completing and reopening it. Returns the
+     * fields written, since a Notion database may have nowhere to put one.
+     */
+    updateTask(params: UpdateTaskParams): Promise<TaskField[]>;
     /** Permanently delete a task. */
     deleteTask(tokens: OAuthTokens, sourceId: string, connectionDetails?: Record<string, unknown>): Promise<void>;
 };

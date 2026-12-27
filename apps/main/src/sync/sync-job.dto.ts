@@ -13,6 +13,8 @@ export function toSyncJobDto(job: TaskSyncJobDocument): TaskSyncJobDto {
         synced: job.synced,
         skipped: job.skipped,
         droppedOverQuota: job.droppedOverQuota,
+        pushed: job.pushed ?? 0,
+        pushFailed: job.pushFailed ?? 0,
         error: job.error,
         completedAt: job.completedAt?.toISOString() ?? null,
     };

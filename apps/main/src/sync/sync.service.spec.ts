@@ -2,12 +2,16 @@ import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule, getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { ExternalTaskSourceRegistry, type RemoteTask } from '@ctm/connectors';
+import { ExternalTaskSourceRegistry, type RemoteTask, type TaskFields } from '@ctm/connectors';
 import { ConflictError, ExternalServiceError } from '@ctm/errors';
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import {
     Job,
     JobSchema,
+    SyncMode,
+    SyncWrite,
+    SyncWriteSchema,
+    type SyncWriteDocument,
     Task,
     TASK_SYNC_JOB_MODEL,
     type TaskDocument,
@@ -16,13 +20,13 @@ import {
     TaskSyncJobSchema,
 } from '@ctm/db';
 import { ConnectorsService, type ClaimedConnection } from '../connectors/connectors.service.js';
-import { TasksService } from '@ctm/domain';
+import { TasksService, TaskSyncService, type LocalChanges } from '@ctm/domain';
 import { SyncGateway } from './sync.gateway.js';
 import { SyncService } from './sync.service.js';
 
 describe('SyncService per connection', () => {
     let service: SyncService;
-    let tasksService: TasksService;
+    let taskSync: TaskSyncService;
     let taskModel: Model<TaskDocument>;
     let jobModel: Model<TaskSyncJobDocument>;
     const userId = new Types.ObjectId().toString();
@@ -38,6 +42,8 @@ describe('SyncService per connection', () => {
             externalAccountId,
             settings: {},
             syncCursor: 'cursor-1',
+            syncBaseReady: true,
+            syncMode: SyncMode.TwoWay,
             syncFailures: 0,
         },
         lockedUntil: new Date(Date.now() + 60_000),
@@ -45,6 +51,7 @@ describe('SyncService per connection', () => {
 
     const connectorsStub = {
         claimConnection: vi.fn().mockResolvedValue(claim),
+        getConnectionForSync: vi.fn().mockResolvedValue(claim.connection),
         ensureFreshTokens: vi.fn().mockResolvedValue({
             accessToken: 'a',
             refreshToken: 'r',
@@ -56,11 +63,17 @@ describe('SyncService per connection', () => {
     };
 
     const fetchChanges = vi.fn();
-    const registryStub = { get: vi.fn().mockReturnValue({ fetchChanges }) };
+    const registryStub = {
+        get: vi.fn().mockReturnValue({
+            fetchChanges,
+            writableFields: new Set(),
+            toSourceFields: (fields: TaskFields): TaskFields => fields,
+        }),
+    };
 
     beforeEach(() => {
         vi.clearAllMocks();
-        fetchChanges.mockResolvedValue({ tasks: [remoteTask()], cursor: 'cursor-2' });
+        fetchChanges.mockResolvedValue({ tasks: [remoteTask()], deletedSourceIds: [], cursor: 'cursor-2' });
     });
 
     beforeAll(async () => {
@@ -75,14 +88,24 @@ describe('SyncService per connection', () => {
                         discriminators: [{ name: TASK_SYNC_JOB_MODEL, schema: TaskSyncJobSchema }],
                     },
                     { name: Task.name, schema: TaskSchema },
+                    { name: SyncWrite.name, schema: SyncWriteSchema },
                 ]),
             ],
             providers: [
                 SyncService,
                 {
-                    provide: TasksService,
-                    inject: [getModelToken(Task.name)],
-                    useFactory: (taskModel: Model<TaskDocument>): TasksService => new TasksService({ taskModel }),
+                    provide: TaskSyncService,
+                    inject: [getModelToken(Task.name), getModelToken(SyncWrite.name)],
+                    useFactory: (
+                        taskModel: Model<TaskDocument>,
+                        syncWriteModel: Model<SyncWriteDocument>,
+                    ): TaskSyncService =>
+                        new TaskSyncService({
+                            taskModel,
+                            syncWriteModel,
+                            tasks: new TasksService({ taskModel }),
+                            localChanges: {} as LocalChanges,
+                        }),
                 },
                 { provide: ConnectorsService, useValue: connectorsStub },
                 { provide: ExternalTaskSourceRegistry, useValue: registryStub },
@@ -91,7 +114,7 @@ describe('SyncService per connection', () => {
         }).compile();
 
         service = moduleRef.get(SyncService);
-        tasksService = moduleRef.get(TasksService);
+        taskSync = moduleRef.get(TaskSyncService);
         taskModel = moduleRef.get<Model<TaskDocument>>(getModelToken(Task.name));
         jobModel = moduleRef.get<Model<TaskSyncJobDocument>>(getModelToken(TASK_SYNC_JOB_MODEL));
     });
@@ -149,11 +172,15 @@ describe('SyncService per connection', () => {
         expect(connectorsStub.completeSync).not.toHaveBeenCalled();
     });
 
-    it('keeps the old cursor when the account is too full to import everything', async () => {
-        vi.spyOn(tasksService, 'upsertFromRemote').mockResolvedValueOnce({
+    it.each([
+        { reason: 'the account is too full to import everything', droppedOverQuota: 1, interrupted: false },
+        { reason: 'a task was edited while being stored', droppedOverQuota: 0, interrupted: true },
+    ])('keeps the old cursor when $reason', async ({ droppedOverQuota, interrupted }) => {
+        vi.spyOn(taskSync, 'applyRemote').mockResolvedValueOnce({
             synced: 0,
             skipped: 0,
-            droppedOverQuota: 1,
+            droppedOverQuota,
+            interrupted,
         });
 
         await service.runScheduled(claim);
@@ -161,11 +188,34 @@ describe('SyncService per connection', () => {
         expect(connectorsStub.completeSync).toHaveBeenCalledWith({ claim, cursor: null });
     });
 
+    it('fetches everything until the connection has recorded what its source holds', async () => {
+        const connection = { ...claim.connection, syncBaseReady: false } as ClaimedConnection['connection'];
+
+        await service.runScheduled({ ...claim, connection });
+
+        expect(fetchChanges).toHaveBeenCalledWith(expect.objectContaining({ cursor: null }));
+    });
+
+    it('pushes with the settings in force once the pull is done', async () => {
+        const push = vi.spyOn(taskSync, 'push').mockResolvedValueOnce({ pushed: 2, pushFailed: 1 });
+        const connection = { ...claim.connection, syncMode: SyncMode.ReadOnly };
+        connectorsStub.getConnectionForSync.mockResolvedValueOnce(connection);
+
+        await service.runScheduled(claim);
+
+        expect(push).toHaveBeenCalledWith(expect.objectContaining({ connection }));
+        expect(await jobModel.findOne({ connectionId }).sort({ createdAt: -1 })).toMatchObject({
+            status: 'done',
+            pushed: 2,
+            pushFailed: 1,
+        });
+    });
+
     it('releases the connection when cancelled mid-fetch', async () => {
         fetchChanges.mockImplementationOnce(async () => {
             await jobModel.updateMany({ connectionId, status: 'running' }, { status: 'cancelled' });
 
-            return { tasks: [remoteTask()], cursor: 'cursor-2' };
+            return { tasks: [remoteTask()], deletedSourceIds: [], cursor: 'cursor-2' };
         });
 
         await service.runScheduled(claim);
@@ -241,6 +291,7 @@ describe('SyncService per connection', () => {
             duration: null,
             parentSourceId: null,
             tags: [],
+            updatedAt: null,
         };
     }
 });

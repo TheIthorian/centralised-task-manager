@@ -7,7 +7,14 @@ import { ConfigModule } from '@nestjs/config';
 import { MongooseModule, getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConnectorsService, type ClaimedConnection } from './connectors.service.js';
-import { ConnectorConfig, ConnectorConfigSchema, type ConnectorConfigDocument } from '@ctm/db';
+import {
+    ConflictWinner,
+    ConnectorConfig,
+    ConnectorConfigSchema,
+    SyncMode,
+    type ConnectorConfigDocument,
+} from '@ctm/db';
+import { TaskSyncService } from '@ctm/domain';
 import { EncryptionService } from './encryption.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { OAuthConnectorRegistry, ConnectorName } from '@ctm/connectors';
@@ -41,7 +48,13 @@ function makeService(configOverrides: Record<string, unknown> = {}) {
     const mockRegistry = { get: vi.fn().mockReturnValue(mockConnector) };
     const mockJwt = { sign: vi.fn(), verify: vi.fn() };
 
-    const service = new ConnectorsService(mockModel as any, mockRegistry as any, mockEncryption as any, mockJwt as any);
+    const service = new ConnectorsService(
+        mockModel as any,
+        mockRegistry as any,
+        mockEncryption as any,
+        mockJwt as any,
+        { forgetAccount: vi.fn() } as any,
+    );
 
     return { service, mockModel, mockConnector, mockEncryption };
 }
@@ -107,6 +120,7 @@ describe('ConnectorsService.ensureFreshTokens', () => {
 });
 
 describe('ConnectorsService connections (real DB)', () => {
+    const forgetAccount = vi.fn();
     let service: ConnectorsService;
     let model: Model<ConnectorConfigDocument>;
     let externalAccountId = 'ext-1';
@@ -135,6 +149,7 @@ describe('ConnectorsService connections (real DB)', () => {
             ],
             providers: [
                 ConnectorsService,
+                { provide: TaskSyncService, useValue: { forgetAccount } },
                 { provide: OAuthConnectorRegistry, useValue: { get: getConnector } },
                 { provide: EncryptionService, useValue: { encrypt: (v: string) => v, decrypt: (v: string) => v } },
                 { provide: JwtService, useValue: {} },
@@ -285,6 +300,18 @@ describe('ConnectorsService connections (real DB)', () => {
             expect(saved.nextSyncAt!.getTime()).toBeGreaterThan(Date.now() + 4 * HOUR - 60_000);
         });
 
+        it('claims early when a change is waiting, unless the connection is failing', async () => {
+            const nextSyncAt = new Date(Date.now() + HOUR);
+            const waiting = await seedConnection({ nextSyncAt, syncRequestedAt: new Date() });
+            const failing = await seedConnection({ nextSyncAt, syncRequestedAt: new Date(), syncFailures: 1 });
+
+            const claimed = await claimAllDue();
+
+            expect(claimed).toContain(waiting.id);
+            expect(claimed).not.toContain(failing.id);
+            expect((await model.findById(waiting._id))!.syncRequestedAt).toBeNull();
+        });
+
         it('starts over when settings change, even under a running sync', async () => {
             const doc = await seedConnection({ syncCursor: 'old-database' });
             const claim = (await claimOwn(doc))!;
@@ -293,6 +320,54 @@ describe('ConnectorsService connections (real DB)', () => {
             await service.completeSync({ claim, cursor: 'also-old-database' });
 
             expect(await model.findById(doc._id)).toMatchObject({ syncCursor: null, nextSyncAt: null });
+        });
+    });
+
+    describe('sync settings', () => {
+        const settings = { mode: SyncMode.TwoWay, conflictWinner: ConflictWinner.Central };
+
+        it('starts a new account on tick off and keeps the choice when it reconnects', async () => {
+            const params = { userId: new Types.ObjectId().toString(), source: ConnectorName.GoogleTasks, code: 'x' };
+            const created = await service.handleCallback(params);
+
+            expect(created).toMatchObject({ syncMode: SyncMode.TickOff, writeAccess: true });
+
+            await service.updateSyncSettings({ ...settings, userId: params.userId, connectionId: created.id });
+
+            expect((await service.handleCallback(params)).syncMode).toBe(SyncMode.TwoWay);
+        });
+
+        it('refuses to write to a Todoist account connected for reading, until it reconnects', async () => {
+            const userId = new Types.ObjectId();
+            const doc = await model.create({
+                userId,
+                source: ConnectorName.Todoist,
+                externalAccountId: `acct-${Date.now()}`,
+                accessToken: 'a',
+                refreshToken: 'r',
+                tokenExpiresAt: new Date(),
+                enabled: false,
+            });
+            const update = { ...settings, userId: userId.toString(), connectionId: doc.id };
+
+            expect(doc.syncMode).toBe(SyncMode.ReadOnly);
+            await expect(service.updateSyncSettings(update)).rejects.toThrow('Reconnect');
+
+            await model.updateOne({ _id: doc._id }, { writeAccess: true });
+
+            expect(await service.updateSyncSettings(update)).toMatchObject({
+                syncMode: SyncMode.TwoWay,
+                conflictWinner: ConflictWinner.Central,
+            });
+        });
+
+        it('drops the sync history with the connection', async () => {
+            const userId = new Types.ObjectId().toString();
+            const doc = await service.handleCallback({ userId, source: ConnectorName.GoogleTasks, code: 'x' });
+
+            await service.removeConnection({ userId, connectionId: doc.id });
+
+            expect(forgetAccount).toHaveBeenCalledWith({ connectionId: doc.id });
         });
     });
 });

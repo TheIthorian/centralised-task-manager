@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
+import type { TaskFields } from '@ctm/connectors';
 
 export type TaskDocument = HydratedDocument<Task>;
 
@@ -144,6 +145,21 @@ export class Task {
     @Prop({ type: Date, required: true })
     syncedAt!: Date;
 
+    /**
+     * What the source held at the last sync. A field that differs from this was changed since, and
+     * whichever side differs is the side that changed it. Null until the first sync that records it.
+     */
+    @Prop({ type: Object, default: null })
+    syncBase!: TaskFields | null;
+
+    /** When a syncable field was last changed in Central. */
+    @Prop({ type: Date, default: null })
+    localEditedAt!: Date | null;
+
+    /** Whether Central holds changes the source does not have. */
+    @Prop({ type: Boolean, default: false })
+    hasUnsyncedEdits!: boolean;
+
     createdAt?: Date;
     updatedAt?: Date;
 }
@@ -151,6 +167,10 @@ export class Task {
 export const TaskSchema = SchemaFactory.createForClass(Task);
 TaskSchema.index({ userId: 1, source: 1, externalAccountId: 1, sourceId: 1 }, { unique: true });
 TaskSchema.index({ userId: 1, status: 1 });
+TaskSchema.index(
+    { userId: 1, source: 1, externalAccountId: 1 },
+    { name: 'unsynced_edits', partialFilterExpression: { hasUnsyncedEdits: true } },
+);
 TaskSchema.index({ 'fuzzyDeadline.remindEvery': 1 });
 TaskSchema.index({ userId: 1, 'relations.targetTaskId': 1 });
 TaskSchema.index({ 'reminders.remindAt': 1, 'reminders.firedAt': 1 });

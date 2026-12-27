@@ -23,7 +23,14 @@ Keeping these separate means the OAuth flow and task operations can be composed 
 - `OAuthConnector`, `ExternalTaskSource` — interfaces all adapters implement
 - `OAuthConnectorRegistry`, `ExternalTaskSourceRegistry` — map source names to adapter instances
 - Concrete adapters: `TodoistOAuthConnector`, `TodoistTaskSource`, `GoogleTasksOAuthConnector`, `GoogleTasksTaskSource`, `NotionOAuthConnector`, `NotionTaskSource`
-- Shared DTOs: `RemoteTask`, `OAuthTokens`, `CreateTaskDto`, `UpdateTaskDto`
+- Shared DTOs: `RemoteTask`, `OAuthTokens`, `TaskFields`, `CreateTaskDto`, `UpdateTaskParams`
+
+## Syncing
+
+`fetchChanges` returns what changed since a cursor the adapter issued earlier. `updateTask` writes individual fields back. Two members describe what a source cannot hold, so that its limits are not mistaken for edits:
+
+- `writableFields` — the fields `updateTask` can change.
+- `toSourceFields` — what the source would report back for a given set of values. Google Tasks, for example, drops the time from a due date.
 
 ## Adding a new connector
 

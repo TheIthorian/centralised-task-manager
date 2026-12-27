@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GoogleTasksTaskSource } from './google-tasks.source.js';
-import type { OAuthTokens } from '../types.js';
+import type { OAuthTokens, TaskFields } from '../types.js';
 
 vi.mock('@ctm/http-client', () => {
     return {
@@ -130,7 +130,7 @@ describe('GoogleTasksTaskSource', () => {
             expect(tasks[0].status).toBe('done');
         });
 
-        it('excludes deleted tasks', async () => {
+        it('reports deleted tasks apart from the rest', async () => {
             mockHttp.get.mockImplementation((path: string) => {
                 if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
                 return Promise.resolve({
@@ -141,10 +141,10 @@ describe('GoogleTasksTaskSource', () => {
                 });
             });
 
-            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
+            const { tasks, deletedSourceIds } = await source.fetchChanges({ tokens, cursor: null });
 
-            expect(tasks).toHaveLength(1);
-            expect(tasks[0].sourceId).toBe('list-a:visible');
+            expect(tasks.map((t) => t.sourceId)).toEqual(['list-a:visible']);
+            expect(deletedSourceIds).toEqual(['list-a:deleted']);
         });
 
         it('returns empty array when list has no items', async () => {
@@ -222,32 +222,27 @@ describe('GoogleTasksTaskSource', () => {
     });
 
     describe('updateTask', () => {
-        it('patches the correct list/task and returns updated RemoteTask', async () => {
-            const updated = makeGoogleTask({ id: 'task-1', title: 'Updated' });
-            mockHttp.patch.mockResolvedValue(updated);
+        it.each([
+            { changes: { title: 'Updated' }, sent: { title: 'Updated' } },
+            { changes: { description: null, due: null }, sent: { notes: '', due: null } },
+            { changes: { status: 'done' as const }, sent: { status: 'completed' } },
+            { changes: { status: 'open' as const }, sent: { status: 'needsAction' } },
+        ])('sends $changes as $sent', async ({ changes, sent }) => {
+            mockHttp.patch.mockResolvedValue({});
 
-            const result = await source.updateTask(tokens, 'list-a:task-1', { title: 'Updated' });
+            await source.updateTask({ tokens, sourceId: 'list-a:task-1', changes });
 
-            expect(mockHttp.patch).toHaveBeenCalledWith(
-                '/lists/list-a/tasks/task-1',
-                { title: 'Updated', notes: undefined, due: undefined },
-                { Authorization: `Bearer ${tokens.accessToken}` },
-            );
-            expect(result.title).toBe('Updated');
+            expect(mockHttp.patch).toHaveBeenCalledWith('/lists/list-a/tasks/task-1', sent, authHeader);
         });
     });
 
-    describe('completeTask', () => {
-        it('patches status to completed', async () => {
-            mockHttp.patch.mockResolvedValue({});
+    it('toSourceFields drops the time of day Google cannot hold', () => {
+        const due = { date: new Date('2026-06-01T09:30:00Z'), timezone: 'Europe/London', recurrence: null };
 
-            await source.completeTask(tokens, 'list-a:task-1');
-
-            expect(mockHttp.patch).toHaveBeenCalledWith(
-                '/lists/list-a/tasks/task-1',
-                { status: 'completed' },
-                { Authorization: `Bearer ${tokens.accessToken}` },
-            );
+        expect(source.toSourceFields({ due } as TaskFields).due).toEqual({
+            date: new Date('2026-06-01T00:00:00Z'),
+            timezone: null,
+            recurrence: null,
         });
     });
 

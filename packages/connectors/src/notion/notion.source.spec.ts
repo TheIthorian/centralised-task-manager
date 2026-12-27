@@ -275,15 +275,14 @@ describe('NotionTaskSource', () => {
             { priority: 3, name: 'Low' },
         ])('writes $priority as $name on create and update', async ({ priority, name }) => {
             mockHttp.post.mockResolvedValue(makePage({ priority: name }));
-            mockHttp.patch.mockResolvedValue(makePage({ priority: name }));
+            mockHttp.get.mockResolvedValue(makePage({ priority: 'Low' }));
 
             const created = await source.createTask(tokens, { title: 'Task', priority }, connectionDetails);
-            const updated = await source.updateTask(tokens, 'page-1', { priority });
+            await source.updateTask({ tokens, sourceId: 'page-1', changes: { priority } });
 
             expect(mockHttp.post.mock.calls[0][1].properties['Priority']).toEqual({ select: { name } });
             expect(mockHttp.patch.mock.calls[0][1].properties['Priority']).toEqual({ select: { name } });
             expect(created.priority).toBe(priority);
-            expect(updated.priority).toBe(priority);
         });
 
         it('creates without a selection for priority 4', async () => {
@@ -295,19 +294,19 @@ describe('NotionTaskSource', () => {
         });
 
         it('clears the selection when updating to priority 4', async () => {
-            mockHttp.patch.mockResolvedValue(makePage({ priority: null }));
+            mockHttp.get.mockResolvedValue(makePage({ priority: 'High' }));
 
-            await source.updateTask(tokens, 'page-1', { priority: 4 });
+            await source.updateTask({ tokens, sourceId: 'page-1', changes: { priority: 4 } });
 
             expect(mockHttp.patch.mock.calls[0][1].properties['Priority']).toEqual({ select: null });
         });
 
         it('omits priority on create and update when none is given', async () => {
             mockHttp.post.mockResolvedValue(makePage());
-            mockHttp.patch.mockResolvedValue(makePage());
+            mockHttp.get.mockResolvedValue(makePage({ priority: 'High' }));
 
             await source.createTask(tokens, { title: 'Task' }, connectionDetails);
-            await source.updateTask(tokens, 'page-1', { title: 'Renamed' });
+            await source.updateTask({ tokens, sourceId: 'page-1', changes: { title: 'Renamed' } });
 
             expect(mockHttp.post.mock.calls[0][1].properties).not.toHaveProperty('Priority');
             expect(mockHttp.patch.mock.calls[0][1].properties).not.toHaveProperty('Priority');
@@ -315,31 +314,55 @@ describe('NotionTaskSource', () => {
     });
 
     describe('updateTask', () => {
-        it('patches page properties and returns updated RemoteTask', async () => {
-            mockHttp.patch.mockResolvedValue(makePage({ id: 'page-1', title: 'Updated' }));
+        it('writes to the title property whatever the database calls it', async () => {
+            mockHttp.get.mockResolvedValue({
+                id: 'page-1',
+                properties: { 'Task name': { type: 'title', title: [] } },
+            });
 
-            const result = await source.updateTask(tokens, 'page-1', { title: 'Updated' }, connectionDetails);
+            await source.updateTask({ tokens, sourceId: 'page-1', changes: { title: 'Updated' } });
 
             expect(mockHttp.patch).toHaveBeenCalledWith(
                 '/v1/pages/page-1',
-                expect.objectContaining({ properties: expect.objectContaining({ Name: expect.anything() }) }),
+                { properties: { 'Task name': { title: [{ text: { content: 'Updated' } }] } } },
                 notionHeaders,
             );
-            expect(result.title).toBe('Updated');
         });
-    });
 
-    describe('completeTask', () => {
-        it('sets Status to Done', async () => {
-            mockHttp.patch.mockResolvedValue({});
-
-            await source.completeTask(tokens, 'page-1');
-
-            expect(mockHttp.patch).toHaveBeenCalledWith(
-                '/v1/pages/page-1',
-                { properties: { Status: { status: { name: 'Done' } } } },
-                notionHeaders,
+        it.each([
+            { status: 'done' as const, option: 'All done' },
+            { status: 'open' as const, option: 'To do' },
+        ])("uses the database's own option for $status", async ({ status, option }) => {
+            const options = [{ name: 'To do' }, { name: 'In progress' }, { name: 'All done' }];
+            mockHttp.get.mockImplementation(async (path: string) =>
+                path.startsWith('/v1/databases/')
+                    ? { properties: { Status: { type: 'status', status: { options } } } }
+                    : makePage(),
             );
+
+            await source.updateTask({ tokens, sourceId: 'page-1', changes: { status }, connectionDetails });
+
+            expect(mockHttp.patch.mock.calls[0][1]).toEqual({
+                properties: { Status: { status: { name: option } } },
+            });
+        });
+
+        it('fails when the database has no option for the status', async () => {
+            mockHttp.get.mockResolvedValue({ properties: {} });
+
+            await expect(
+                source.updateTask({ tokens, sourceId: 'page-1', changes: { status: 'done' }, connectionDetails }),
+            ).rejects.toThrow('no status option');
+            expect(mockHttp.patch).not.toHaveBeenCalled();
+        });
+
+        it('writes nothing when the database has no property for the change', async () => {
+            mockHttp.get.mockResolvedValue({ id: 'page-1', properties: {} });
+
+            const written = await source.updateTask({ tokens, sourceId: 'page-1', changes: { tags: ['a'] } });
+
+            expect(written).toEqual([]);
+            expect(mockHttp.patch).not.toHaveBeenCalled();
         });
     });
 

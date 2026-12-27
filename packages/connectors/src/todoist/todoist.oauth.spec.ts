@@ -77,7 +77,7 @@ describe('TodoistOAuthConnector', () => {
             expect(url).toContain('client_id=test_client_id');
             expect(url).toContain('redirect_uri=');
             expect(url).toContain('state=user-123');
-            expect(url).toContain('scope=task%3Aadd%2Cdata%3Aread%2Cdata%3Adelete');
+            expect(url).toContain('scope=data%3Aread_write%2Cdata%3Adelete');
         });
     });
 

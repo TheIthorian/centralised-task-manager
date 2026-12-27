@@ -1,10 +1,3 @@
-/** Outcome of a pull-sync. `droppedOverQuota` counts remote tasks left unimported at the cap. */
-export type UpsertFromRemoteResult = {
-    synced: number;
-    skipped: number;
-    droppedOverQuota: number;
-};
-
 /** Filters and paging accepted by `list`, matching the API's query string. */
 export type ListTasksQuery = {
     filter?: 'today' | 'upcoming' | 'done' | 'all';

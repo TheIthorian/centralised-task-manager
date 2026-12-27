@@ -2,6 +2,7 @@ export * from './audit.js';
 export * from './code-challenge.js';
 export * from './notification-types.js';
 export * from './scopes.js';
+export * from './sync-settings.js';
 export * from './unit-of-work.js';
 
 export * from './schemas/audit-log.schema.js';
@@ -15,6 +16,7 @@ export * from './schemas/notification.schema.js';
 export * from './schemas/oauth-client.schema.js';
 export * from './schemas/refresh-token.schema.js';
 export * from './schemas/stored-file.schema.js';
+export * from './schemas/sync-write.schema.js';
 export * from './schemas/task-sync-job.schema.js';
 export * from './schemas/task.schema.js';
 export * from './schemas/types.js';

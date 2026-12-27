@@ -6,7 +6,7 @@ import { TaskConnectorName, ExternalTaskSourceRegistry } from '@ctm/connectors';
 import { Job, TASK_SYNC_JOB_MODEL, type ConnectorConfigDocument, type TaskSyncJobDocument } from '@ctm/db';
 import { ConflictError } from '@ctm/errors';
 import { ConnectorsService, type ClaimedConnection } from '../connectors/connectors.service.js';
-import { TasksService, type UpsertFromRemoteResult } from '@ctm/domain';
+import { TaskSyncService, type ApplyRemoteResult, type PushResult } from '@ctm/domain';
 import { SyncGateway } from './sync.gateway.js';
 
 /** Scheduled syncs run hourly for every connection, so their records are not kept. */
@@ -22,7 +22,7 @@ export class SyncService {
         @InjectModel(TASK_SYNC_JOB_MODEL) private readonly taskSyncModel: Model<TaskSyncJobDocument>,
         private readonly connectors: ConnectorsService,
         private readonly registry: ExternalTaskSourceRegistry,
-        private readonly tasks: TasksService,
+        private readonly taskSync: TaskSyncService,
         private readonly gateway: SyncGateway,
     ) {}
 
@@ -129,6 +129,8 @@ export class SyncService {
             synced: 0,
             skipped: 0,
             droppedOverQuota: 0,
+            pushed: 0,
+            pushFailed: 0,
             expiresAt,
         });
     }
@@ -139,23 +141,25 @@ export class SyncService {
         const connectionId = String(claim.connection._id);
 
         try {
-            const result = await this.pull({ jobId, userId, connectionId, connection: claim.connection });
+            const pulled = await this.pull({ jobId, userId, connectionId, connection: claim.connection });
+            const pushed = pulled && (await this.push({ jobId, userId, connectionId }));
 
-            if (!result) {
+            if (!pulled || !pushed) {
                 await this.connectors.abandonSync(claim);
 
                 return;
             }
 
-            const { cursor, ...counts } = result;
+            const { cursor, interrupted, ...counts } = pulled;
+            // Moving on would lose the tasks not stored, since only changes are fetched from here.
+            const incomplete = interrupted || counts.droppedOverQuota > 0;
 
-            // Moving on would lose the dropped tasks for good, since only changes are fetched from here.
-            await this.connectors.completeSync({ claim, cursor: counts.droppedOverQuota > 0 ? null : cursor });
+            await this.connectors.completeSync({ claim, cursor: incomplete ? null : cursor });
             // Last, because clients re-read the connection's sync time when they see `done`.
             await this.updateActiveJob({
                 jobId,
                 userId,
-                patch: { ...counts, status: 'done', stage: null, completedAt: new Date() },
+                patch: { ...counts, ...pushed, status: 'done', stage: null, completedAt: new Date() },
             });
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Unknown error';
@@ -182,29 +186,47 @@ export class SyncService {
         userId: string;
         connectionId: string;
         connection: ConnectorConfigDocument;
-    }): Promise<(UpsertFromRemoteResult & { cursor: string }) | null> {
+    }): Promise<(ApplyRemoteResult & { cursor: string }) | null> {
         const fetching = { status: 'running', stage: 'fetching' } as const;
 
         if (!(await this.updateActiveJob({ jobId, userId, patch: fetching }))) return null;
 
-        const source = connection.source as unknown as TaskConnectorName;
+        const source = this.registry.get(connection.source as unknown as TaskConnectorName);
         const tokens = await this.connectors.ensureFreshTokens({ userId, connectionId });
-        const changes = await this.registry.get(source).fetchChanges({
+        const changes = await source.fetchChanges({
             tokens,
             connectionDetails: connection.settings ?? {},
-            cursor: connection.syncCursor ?? null,
+            cursor: connection.syncBaseReady ? (connection.syncCursor ?? null) : null,
         });
 
         if (!(await this.updateActiveJob({ jobId, userId, patch: { stage: 'upserting' } }))) return null;
 
-        const counts = await this.tasks.upsertFromRemote({
-            userId,
-            source,
-            externalAccountId: connection.externalAccountId ?? '',
-            remoteTasks: changes.tasks,
-        });
+        const result = await this.taskSync.applyRemote({ connection, source, changes });
 
-        return { ...counts, cursor: changes.cursor };
+        return { ...result, cursor: changes.cursor };
+    }
+
+    /** Send Central's changes to a connection. Returns null when the job was cancelled first. */
+    private async push({
+        jobId,
+        userId,
+        connectionId,
+    }: {
+        jobId: string;
+        userId: string;
+        connectionId: string;
+    }): Promise<PushResult | null> {
+        if (!(await this.updateActiveJob({ jobId, userId, patch: { stage: 'pushing' } }))) return null;
+
+        // Read again, because the user may have turned writing off during the pull.
+        const connection = await this.connectors.getConnectionForSync({ userId, connectionId });
+        const tokens = await this.connectors.ensureFreshTokens({ userId, connectionId });
+
+        return this.taskSync.push({
+            connection,
+            source: this.registry.get(connection.source as unknown as TaskConnectorName),
+            tokens,
+        });
     }
 
     /** Update a job and tell the user, unless it has been cancelled or removed, when it returns null. */

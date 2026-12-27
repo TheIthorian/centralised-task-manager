@@ -24,17 +24,22 @@ export type {
     ListNotionDatabasesParams,
     SetConnectionDetailsParams,
 } from './domains/connectors/connectors.types.js';
-export type {
-    DownloadExportFileParams,
-    ImportDataParams,
-} from './domains/data-portability/data-portability.types.js';
+export type { DownloadExportFileParams, ImportDataParams } from './domains/data-portability/data-portability.types.js';
 export type {
     ListNotificationsParams,
     MarkNotificationReadParams,
     TestNotificationChannelParams,
     UpdateNotificationPreferencesParams,
 } from './domains/notifications/notifications.types.js';
-export type { CancelSyncJobParams, GetSyncJobParams, SyncConnectorParams } from './domains/sync/sync.types.js';
+export type {
+    CancelSyncJobParams,
+    GetSyncJobParams,
+    ListSyncWritesParams,
+    PreviewSyncParams,
+    SyncConnectorParams,
+    UndoSyncWriteParams,
+    UpdateSyncSettingsParams,
+} from './domains/sync/sync.types.js';
 export type {
     AddReminderParams,
     AddRelationParams,

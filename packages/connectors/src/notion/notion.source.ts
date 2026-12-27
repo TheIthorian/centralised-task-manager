@@ -1,7 +1,8 @@
 import { HttpClient, type Logger } from '@ctm/http-client';
 import { ValidationError } from '@ctm/errors';
 
-import { TaskConnectorName } from '../types.js';
+import { toDueString } from '../due-date.js';
+import { TaskConnectorName, TaskField } from '../types.js';
 import { timestampCursor } from '../change-cursor.js';
 import { mapWithConcurrency } from '../map-with-concurrency.js';
 import type {
@@ -11,12 +12,14 @@ import type {
     OAuthTokens,
     RemoteChanges,
     RemoteTask,
-    UpdateTaskDto,
+    TaskFields,
+    UpdateTaskParams,
 } from '../types.js';
 import type {
     NotionBlock,
     NotionBlocksResponse,
     NotionDatabase,
+    NotionDatabaseSchema,
     NotionPage,
     NotionPropertyValue,
     NotionQueryResponse,
@@ -33,6 +36,8 @@ export const NOTION_VERSION = '2022-06-28';
 /** Notion allows an integration about three requests a second. */
 const MAX_CONCURRENT_REQUESTS = 3;
 
+const DONE_PATTERN = /done/i;
+
 /** Notion option names on Central's scale. Priority 4 has no option: it is written as no selection. */
 const PRIORITY_MAP: Record<string, number> = {
     high: 1,
@@ -43,6 +48,14 @@ const PRIORITY_MAP: Record<string, number> = {
 /** Manage tasks that live in Notion */
 export class NotionTaskSource implements ExternalTaskSource {
     readonly name = TaskConnectorName.Notion;
+    /** The description is left out: it is the page's own content, which plain text would flatten. */
+    readonly writableFields: ReadonlySet<TaskField> = new Set([
+        TaskField.Title,
+        TaskField.Status,
+        TaskField.Priority,
+        TaskField.Due,
+        TaskField.Tags,
+    ]);
 
     private readonly http: HttpClient;
 
@@ -81,7 +94,7 @@ export class NotionTaskSource implements ExternalTaskSource {
             pageCursor = res.has_more ? res.next_cursor : null;
         } while (pageCursor);
 
-        return { tasks, cursor: nextCursor };
+        return { tasks, deletedSourceIds: [], cursor: nextCursor };
     }
 
     /** Create a new task as a Notion page in the user's database. */
@@ -100,13 +113,9 @@ export class NotionTaskSource implements ExternalTaskSource {
             properties['Due date'] = { date: { start: task.due.date.toISOString().split('T')[0] } };
         }
 
-        if (task.priority !== undefined) {
-            const priorityName = Object.entries(PRIORITY_MAP).find(([, v]) => v === task.priority)?.[0];
+        const priority = priorityOption(task.priority ?? null);
 
-            if (priorityName) {
-                properties['Priority'] = { select: { name: this.capitalize(priorityName) } };
-            }
-        }
+        if (priority) properties['Priority'] = { select: { name: priority } };
 
         const page = await this.http.post<NotionPage>(
             '/v1/pages',
@@ -117,59 +126,70 @@ export class NotionTaskSource implements ExternalTaskSource {
         return this.toRemoteTask(page);
     }
 
-    /** Update an existing Notion page (task). */
-    async updateTask(
-        tokens: OAuthTokens,
-        sourceId: string,
-        patch: UpdateTaskDto,
-        _connectionDetails?: Record<string, unknown>,
-    ): Promise<RemoteTask> {
+    /**
+     * Update, complete or reopen a task. Each database names and types its own properties, so the
+     * page is read first to find out which ones hold the fields being changed.
+     */
+    async updateTask({ tokens, sourceId, changes, connectionDetails }: UpdateTaskParams): Promise<TaskField[]> {
+        const headers = this.notionHeaders(tokens);
+        const page = await this.http.get<NotionPage>(`/v1/pages/${sourceId}`, headers);
         const properties: Record<string, unknown> = {};
+        const written: TaskField[] = [];
 
-        if (patch.title !== undefined) {
-            properties['Name'] = { title: [{ text: { content: patch.title } }] };
+        const write = ({ field, key, value }: { field: TaskField; key: string | undefined; value: unknown }): void => {
+            if (!key) return;
+
+            properties[key] = value;
+            written.push(field);
+        };
+        const { title, due, priority, tags, status } = changes;
+
+        if (title !== undefined) {
+            const key = findProperty({ props: page.properties, type: 'title' });
+
+            write({ field: TaskField.Title, key, value: { title: [{ text: { content: title } }] } });
         }
 
-        if (patch.due !== undefined) {
-            properties['Due date'] = { date: { start: patch.due.date.toISOString().split('T')[0] } };
+        if (due !== undefined) {
+            const key = findProperty({ props: page.properties, name: 'due date', type: 'date' });
+
+            write({ field: TaskField.Due, key, value: { date: due && { start: toDueString(due) } } });
         }
 
-        if (patch.priority !== undefined) {
-            const priorityName = Object.entries(PRIORITY_MAP).find(([, v]) => v === patch.priority)?.[0];
+        if (priority !== undefined) {
+            const key = findProperty({ props: page.properties, name: 'priority', type: 'select' });
+            const option = priorityOption(priority);
 
-            properties['Priority'] = priorityName
-                ? { select: { name: this.capitalize(priorityName) } }
-                : { select: null };
+            write({ field: TaskField.Priority, key, value: { select: option && { name: option } } });
         }
 
-        const page = await this.http.patch<NotionPage>(
-            `/v1/pages/${sourceId}`,
-            { properties },
-            this.notionHeaders(tokens),
-        );
+        if (tags !== undefined) {
+            const key = findProperty({ props: page.properties, name: 'tags', type: 'multi_select' });
 
-        return this.toRemoteTask(page);
+            write({ field: TaskField.Tags, key, value: { multi_select: tags.map((name) => ({ name })) } });
+        }
+
+        if (status !== undefined) {
+            const databaseId = String(connectionDetails?.['databaseId'] ?? '');
+            const { key, type, option } = await this.findStatusOption({ databaseId, status, headers });
+
+            write({ field: TaskField.Status, key, value: { [type]: { name: option } } });
+        }
+
+        if (written.length > 0) {
+            await this.http.patch<NotionPage>(`/v1/pages/${sourceId}`, { properties }, headers);
+        }
+
+        return written;
     }
 
-    /** Mark a Notion page (task) as done by setting Status = "Done". */
-    async completeTask(
-        tokens: OAuthTokens,
-        sourceId: string,
-        _connectionDetails?: Record<string, unknown>,
-    ): Promise<void> {
-        await this.http.patch<NotionPage>(
-            `/v1/pages/${sourceId}`,
-            { properties: { Status: { status: { name: 'Done' } } } },
-            this.notionHeaders(tokens),
-        );
+    /** Priority 4 has no Notion option, so it is the same as having none. */
+    toSourceFields(fields: TaskFields): TaskFields {
+        return { ...fields, priority: priorityOption(fields.priority) ? fields.priority : null };
     }
 
-    /** Archive a Notion page (soft-delete). */
-    async deleteTask(
-        tokens: OAuthTokens,
-        sourceId: string,
-        _connectionDetails?: Record<string, unknown>,
-    ): Promise<void> {
+    /** Move a Notion page (task) to the trash, where it can still be restored. */
+    async deleteTask(tokens: OAuthTokens, sourceId: string): Promise<void> {
         await this.http.patch<NotionPage>(`/v1/pages/${sourceId}`, { archived: true }, this.notionHeaders(tokens));
     }
 
@@ -185,6 +205,30 @@ export class NotionTaskSource implements ExternalTaskSource {
             id: db.id,
             name: db.title[0]?.plain_text ?? 'Untitled',
         }));
+    }
+
+    /** Pick the database's own option for a status: one named like "Done", or the first that is not. */
+    private async findStatusOption({
+        databaseId,
+        status,
+        headers,
+    }: {
+        databaseId: string;
+        status: TaskFields['status'];
+        headers: Record<string, string>;
+    }): Promise<{ key: string; type: 'status' | 'select'; option: string }> {
+        const { properties } = await this.http.get<NotionDatabaseSchema>(`/v1/databases/${databaseId}`, headers);
+        const key = Object.keys(properties).find((k) => k.toLowerCase() === 'status');
+        const property = key ? properties[key] : undefined;
+        const type = property?.type === 'select' ? 'select' : 'status';
+        const options = property?.[type]?.options ?? [];
+        const option = options.find(({ name }) => DONE_PATTERN.test(name) === (status === 'done'));
+
+        if (!key || !option) {
+            throw new ValidationError(`The Notion database has no status option that means "${status}"`);
+        }
+
+        return { key, type, option: option.name };
     }
 
     private async fetchPageDescription(pageId: string, headers: Record<string, string>): Promise<string | null> {
@@ -238,6 +282,7 @@ export class NotionTaskSource implements ExternalTaskSource {
             duration: null,
             parentSourceId: null,
             tags: this.extractTags(props),
+            updatedAt: page.last_edited_time ? new Date(page.last_edited_time) : null,
         };
     }
 
@@ -263,13 +308,13 @@ export class NotionTaskSource implements ExternalTaskSource {
         if (prop.type === 'status') {
             const statusProp = prop as Extract<NotionPropertyValue, { type: 'status' }>;
 
-            return statusProp.status && /done/i.test(statusProp.status.name) ? 'done' : 'open';
+            return statusProp.status && DONE_PATTERN.test(statusProp.status.name) ? 'done' : 'open';
         }
 
         if (prop.type === 'select') {
             const selectProp = prop as Extract<NotionPropertyValue, { type: 'select' }>;
 
-            return selectProp.select && /done/i.test(selectProp.select.name) ? 'done' : 'open';
+            return selectProp.select && DONE_PATTERN.test(selectProp.select.name) ? 'done' : 'open';
         }
 
         return 'open';
@@ -331,8 +376,26 @@ export class NotionTaskSource implements ExternalTaskSource {
             'Notion-Version': NOTION_VERSION,
         };
     }
+}
 
-    private capitalize(str: string): string {
-        return str.charAt(0).toUpperCase() + str.slice(1);
-    }
+/** The Notion option for a priority on Central's scale, or null when it has none. */
+function priorityOption(priority: number | null): string | null {
+    const name = Object.keys(PRIORITY_MAP).find((key) => PRIORITY_MAP[key] === priority);
+
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : null;
+}
+
+function findProperty({
+    props,
+    name,
+    type,
+}: {
+    props: Record<string, NotionPropertyValue>;
+    /** Matched whatever its case. Leave out for the title, which a database has exactly one of. */
+    name?: string;
+    type: string;
+}): string | undefined {
+    return Object.keys(props).find(
+        (key) => props[key]?.type === type && (name === undefined || key.toLowerCase() === name),
+    );
 }
