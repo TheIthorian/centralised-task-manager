@@ -7,6 +7,7 @@ import { getErrorMessage } from '../api/error-message.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { FormError } from '../components/FormError.js';
 import { DataSection } from '../components/settings/DataSection.js';
+import { InstallSection } from '../components/settings/InstallSection.js';
 import { SettingsPage } from '../components/settings/SettingsPage.js';
 import { useToast } from '../toast/ToastContext.js';
 
@@ -19,6 +20,7 @@ export function ProfilePage(): React.JSX.Element {
         <SettingsPage title={t('account.title')}>
             <SignInDetails />
             <DataSection />
+            <InstallSection />
             <section className="flex flex-col items-start gap-3 border-t border-hair pt-6">
                 <h3 className="text-sm font-semibold text-fg">{t('account.signOut.title')}</h3>
                 <Button variant="secondary" onClick={() => void logout()}>
