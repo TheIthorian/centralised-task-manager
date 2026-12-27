@@ -16,7 +16,7 @@
         "@ctm/tsconfig": "workspace:*",
         "@types/node": "26.6.12",
         "typescript": "6.0.3",
-        "vitest": "4.1.12"
+        "vitest": "5.1.2"
     },
     "dependencies": {
         "@ctm/http-client": "workspace:*"
