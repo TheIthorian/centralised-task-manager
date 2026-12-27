@@ -708,6 +708,10 @@
         "reload": "Reload",
         "details": "Error details"
     },
+    "install": {
+        "title": "Install Central",
+        "action": "Install"
+    },
     "account": {
         "title": "Account and data",
         "saved": "Account updated",
