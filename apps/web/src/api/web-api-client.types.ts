@@ -31,6 +31,8 @@ export type WebApiClientOptions = {
     onTokens: (tokens: WebAuthTokens) => void;
     /** Called when the session is no longer valid (redirect to login). */
     onUnauthorized: () => void;
+    /** Called when a request got no response at all. */
+    onUnreachable: () => void;
     /** Called on non-auth errors so the caller can show a toast. */
     onError: (error: WebApiError) => void;
 };

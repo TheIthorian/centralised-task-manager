@@ -9,11 +9,11 @@ import { openAuthenticatedSocket } from '../lib/authenticated-socket.js';
  * Prepends incoming notifications to the ['notifications'] React Query cache
  * so UI updates without a poll cycle.
  */
-export function useNotificationSocket(api: WebApiClient): void {
+export function useNotificationSocket({ api, enabled }: { api: WebApiClient; enabled: boolean }): void {
     const qc = useQueryClient();
 
     useEffect(() => {
-        if (!api.getAccessToken()) return;
+        if (!enabled || !api.getAccessToken()) return;
 
         const { socket, close } = openAuthenticatedSocket({ api, namespace: '/notifications' });
 
@@ -22,5 +22,5 @@ export function useNotificationSocket(api: WebApiClient): void {
         });
 
         return close;
-    }, [api, qc]);
+    }, [api, enabled, qc]);
 }

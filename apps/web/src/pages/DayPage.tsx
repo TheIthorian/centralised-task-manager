@@ -98,7 +98,7 @@ export function DayPage(): React.JSX.Element {
                             plan={isPast ? { ...plan, gaps: [] } : plan}
                             day={day}
                             now={now}
-                            holding={unscheduled.find((task) => task.id === selectedId) ?? null}
+                            holding={(!actions.readOnly && unscheduled.find((task) => task.id === selectedId)) || null}
                             onPlace={place}
                         />
                     </div>

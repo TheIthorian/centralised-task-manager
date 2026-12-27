@@ -21,6 +21,8 @@ type TaskRowProps = {
     completed: boolean;
     /** A write is in flight. The row dims and holds still; it never guesses the outcome. */
     pending?: boolean;
+    /** The task can be opened but not changed: the checkbox is disabled and swipes do nothing. */
+    readOnly?: boolean;
     onToggle: (completed: boolean) => void;
     onOpen?: () => void;
     /** Fires when a swipe right is released past the threshold. */
@@ -50,6 +52,7 @@ export function TaskRow({
     priorityTone = 'neutral',
     completed,
     pending = false,
+    readOnly = false,
     onToggle,
     onOpen,
     onSnooze,
@@ -64,8 +67,8 @@ export function TaskRow({
     const [offset, setOffset] = useState(0);
     const [parked, setParked] = useState(false);
 
-    const canSnooze = Boolean(swipeLabels && onSnooze && !pending);
-    const canDelete = Boolean(swipeLabels && onDelete && !pending);
+    const canSnooze = Boolean(swipeLabels && onSnooze && !pending && !readOnly);
+    const canDelete = Boolean(swipeLabels && onDelete && !pending && !readOnly);
 
     useEffect(() => {
         if (!parked) return;
@@ -209,7 +212,7 @@ export function TaskRow({
                 )}
             >
                 <span className="row-span-2 self-start pt-0.5 md:row-span-1 md:self-center md:pt-0">
-                    <Checkbox checked={completed} onChange={onToggle} label={title} disabled={pending} />
+                    <Checkbox checked={completed} onChange={onToggle} label={title} disabled={pending || readOnly} />
                 </span>
                 <button
                     type="button"

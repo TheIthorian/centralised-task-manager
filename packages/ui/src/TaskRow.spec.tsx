@@ -32,6 +32,22 @@ function swipe({ to }: { to: number }): void {
 }
 
 describe('TaskRow', () => {
+    it('can be opened but not changed when read only', async () => {
+        const [onToggle, onOpen, onSnooze] = [vi.fn(), vi.fn(), vi.fn()];
+        const { container } = render(
+            <TaskRow {...base} {...{ onToggle, onOpen, onSnooze, swipeLabels }} onDelete={vi.fn()} readOnly />,
+        );
+
+        swipe({ to: 120 });
+        await userEvent.click(screen.getByRole('checkbox'));
+        await userEvent.click(screen.getByRole('button', { name: 'Renew home insurance' }));
+
+        expect(onSnooze).not.toHaveBeenCalled();
+        expect(onToggle).not.toHaveBeenCalled();
+        expect(onOpen).toHaveBeenCalledTimes(1);
+        expect(await axe(container)).toHaveNoViolations();
+    });
+
     it('shows title, source and due state', () => {
         render(<TaskRow {...base} due={{ label: '2 days late', overdue: true }} />);
 
@@ -145,7 +161,12 @@ describe('TaskRow', () => {
 
     it('has no axe violations', async () => {
         const { container } = render(
-            <TaskRow {...base} priorityLabel="Priority 1" due={{ label: '2 days late', overdue: true }} onOpen={vi.fn()} />,
+            <TaskRow
+                {...base}
+                priorityLabel="Priority 1"
+                due={{ label: '2 days late', overdue: true }}
+                onOpen={vi.fn()}
+            />,
         );
 
         expect(await axe(container)).toHaveNoViolations();

@@ -92,7 +92,7 @@ function TableRow({ task, now }: { task: TaskDto; now: Date }): React.JSX.Elemen
                 <span className="flex items-center">
                     <Checkbox
                         checked={task.completed}
-                        disabled={pending}
+                        disabled={pending || actions.readOnly}
                         label={t(task.completed ? 'tasks.reopenLabel' : 'tasks.completeLabel', { title: task.title })}
                         onChange={() => actions.setCompleted({ task, completed: !task.completed })}
                     />

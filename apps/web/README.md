@@ -44,8 +44,12 @@ the `[vars]` block in `wrangler.toml`.
 ## Service worker
 
 Production builds include `/sw.js` (`service-worker/`). It caches the app shell and the files in
-`/assets`, so the app opens without a connection. It never handles `/api`, so no task data is
-stored and an offline session shows the login page.
+`/assets`, so the app opens without a connection. It never handles `/api`.
+
+Open tasks, connected accounts and the signed-in user are saved separately, in IndexedDB
+(`src/offline/`), each time the server returns them. When the server cannot be reached, the app
+starts from that copy and refuses every change. Signing out or signing in removes the copy, and a
+build without the service worker never keeps one.
 
 The dev server has no service worker. To test one, build with it enabled and preview the result:
 

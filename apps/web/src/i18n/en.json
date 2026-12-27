@@ -492,6 +492,16 @@
             "weekly": "Every week"
         }
     },
+    "offline": {
+        "title": "Can't reach Central",
+        "body": "Showing your open tasks from {{when}}. You can make changes again once you're connected.",
+        "nothingSaved": "No tasks are saved on this device. They'll appear once you're connected.",
+        "readOnly": "Central can't be reached, so nothing was changed. Try again once you're connected.",
+        "notSaved": {
+            "title": "Not available offline",
+            "body": "Only open tasks are saved on this device."
+        }
+    },
     "errors": {
         "generic": "Something went wrong",
         "tryAgain": "Try again in a moment.",

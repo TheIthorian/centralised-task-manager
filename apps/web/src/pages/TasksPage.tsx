@@ -126,6 +126,7 @@ export function TasksPage(): React.JSX.Element {
                                         task={task}
                                         now={now}
                                         pending={actions.pendingIds.has(task.id)}
+                                        readOnly={actions.readOnly}
                                         onToggle={(completed) => actions.setCompleted({ task, completed })}
                                         onOpen={() => select(task.id)}
                                         onSnooze={task.completed ? undefined : () => snooze(task)}

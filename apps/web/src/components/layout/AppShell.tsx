@@ -7,15 +7,16 @@ import { WorkspaceProvider } from '../../workspace/WorkspaceContext.js';
 import { NewTaskDialog } from '../tasks/NewTaskDialog.js';
 import { TaskDetailHost } from '../tasks/TaskDetailHost.js';
 import { BottomTabs } from './BottomTabs.js';
+import { OfflineBanner } from './OfflineBanner.js';
 import { Sidebar } from './Sidebar.js';
 
 /** The signed-in layout: navigation, the page, and the open task beside it. */
 export function AppShell(): React.JSX.Element {
     const { t } = useTranslation();
-    const { api } = useAuth();
+    const { api, isOffline } = useAuth();
     const { pathname } = useLocation();
 
-    useNotificationSocket(api);
+    useNotificationSocket({ api, enabled: !isOffline });
 
     return (
         <WorkspaceProvider>
@@ -32,6 +33,7 @@ export function AppShell(): React.JSX.Element {
                     tabIndex={-1}
                     className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] outline-none md:h-dvh md:overflow-y-auto md:pb-0"
                 >
+                    {isOffline && <OfflineBanner />}
                     <Outlet />
                 </main>
                 {!pathname.startsWith('/settings') && <TaskDetailHost />}

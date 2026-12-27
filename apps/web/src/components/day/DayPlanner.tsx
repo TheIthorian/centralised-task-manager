@@ -197,7 +197,7 @@ function PlannedTask({ block, top, span }: { block: DayBlock; top: number; span:
 
     return (
         <div
-            draggable={!pending}
+            draggable={!pending && !actions.readOnly}
             onDragStart={(event) => dragTask({ event, id: task.id })}
             aria-disabled={pending}
             className={clsx(
@@ -215,7 +215,7 @@ function PlannedTask({ block, top, span }: { block: DayBlock; top: number; span:
             <span className="pt-px">
                 <Checkbox
                     checked={false}
-                    disabled={pending}
+                    disabled={pending || actions.readOnly}
                     label={t('tasks.completeLabel', { title: task.title })}
                     onChange={() => actions.setCompleted({ task, completed: true })}
                 />

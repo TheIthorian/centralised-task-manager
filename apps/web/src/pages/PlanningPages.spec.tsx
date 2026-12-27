@@ -5,6 +5,7 @@ import { axe } from 'jest-axe';
 import { NewTaskDialog } from '../components/tasks/NewTaskDialog.js';
 import { renderInWorkspace } from '../test-render.js';
 import { dueOn, makeTask } from '../test-tasks.js';
+import { useWorkspace } from '../workspace/WorkspaceContext.js';
 import { DayPage } from './DayPage.js';
 import { TasksPage } from './TasksPage.js';
 import { TimelinePage } from './TimelinePage.js';
@@ -19,7 +20,9 @@ const api = {
     setTaskStatus: vi.fn(),
 };
 
-vi.mock('../auth/AuthContext.js', () => ({ useAuth: () => ({ api }) }));
+const session = { isOffline: false };
+
+vi.mock('../auth/AuthContext.js', () => ({ useAuth: () => ({ api, ...session }) }));
 
 const timed = makeTask({
     id: 'timed',
@@ -33,9 +36,17 @@ const flexible = makeTask({
     fuzzyDeadline: { type: 'this_week', remindEvery: null },
 });
 
+/** The command palette opens the dialog this way, and still works offline. */
+function OpenNewTask(): React.JSX.Element {
+    const { setOverlay } = useWorkspace();
+
+    return <button onClick={() => setOverlay('newTask')}>open dialog</button>;
+}
+
 describe('planning pages', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        session.isOffline = false;
         vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 4, 12, 9, 40) });
         api.listTasks.mockResolvedValue([timed, flexible]);
         api.listNotifications.mockResolvedValue([]);
@@ -64,6 +75,47 @@ describe('planning pages', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
 
         await waitFor(() => expect(api.setFuzzyDeadline).toHaveBeenCalled());
+    });
+
+    it('shows tasks but offers no way to change them offline', async () => {
+        session.isOffline = true;
+        renderInWorkspace({ ui: <DayPage />, path: '/day' });
+
+        await userEvent.click(await screen.findByRole('button', { name: /Clean the fridge/, pressed: false }));
+
+        expect(screen.getByRole('checkbox', { name: 'Complete Clean the fridge' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'New task' })).toBeDisabled();
+        expect(screen.queryByRole('button', { name: /^Schedule at/ })).not.toBeInTheDocument();
+    });
+
+    it('refuses a new task offline and keeps what was typed', async () => {
+        session.isOffline = true;
+        renderInWorkspace({
+            ui: (
+                <>
+                    <TasksPage />
+                    <OpenNewTask />
+                    <NewTaskDialog />
+                </>
+            ),
+            path: '/tasks',
+        });
+
+        await userEvent.click(screen.getByRole('button', { name: 'open dialog' }));
+        await userEvent.type(screen.getByLabelText('Task'), 'Buy milk');
+        await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+        expect(await screen.findByText(/nothing was changed/)).toBeInTheDocument();
+        expect(screen.getByLabelText('Task')).toHaveValue('Buy milk');
+        expect(api.createTask).not.toHaveBeenCalled();
+    });
+
+    it('says completed tasks are not saved for offline use', async () => {
+        session.isOffline = true;
+        api.listTasks.mockReturnValue(new Promise(() => {}));
+        renderInWorkspace({ ui: <TasksPage />, path: '/tasks?filter=done' });
+
+        expect(await screen.findByText('Not available offline')).toBeInTheDocument();
     });
 
     it('shows a failed write as a banner that can be dismissed', async () => {
