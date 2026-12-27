@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Icon } from '@ctm/ui';
@@ -11,6 +11,8 @@ export function NotificationBell(): React.JSX.Element {
     const { t } = useTranslation();
     const { api } = useAuth();
     const [open, setOpen] = useState(false);
+    // Sheet takes focus again whenever its onClose changes, so a refetch must not hand it a new one.
+    const close = useCallback(() => setOpen(false), []);
     const { data: notifications = [] } = useQuery({
         queryKey: ['notifications'],
         queryFn: () => api.listNotifications(),
@@ -37,7 +39,7 @@ export function NotificationBell(): React.JSX.Element {
                     </span>
                 )}
             </button>
-            <NotificationPanel open={open} onClose={() => setOpen(false)} />
+            <NotificationPanel open={open} onClose={close} />
         </>
     );
 }

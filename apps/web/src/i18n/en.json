@@ -337,6 +337,9 @@
             "markAllRead": "Mark all read",
             "close": "Close notifications",
             "empty": "No notifications",
+            "earlier": "Earlier",
+            "unread": "Unread",
+            "loadFailed": "Could not load your notifications",
             "openWithUnread_one": "Notifications, {{count}} unread",
             "openWithUnread_other": "Notifications, {{count}} unread"
         },
