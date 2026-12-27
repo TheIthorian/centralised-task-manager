@@ -284,6 +284,8 @@ types: feat | fix | chore | test | docs | refactor | style | perf | build | ci
 scope: optional, e.g. main | web | auth | connectors
 ```
 
+**Never push without the user's explicit OK.** Every push runs CI, which costs money. Commit locally, then ask.
+
 ### Pull Requests — What / Why / How
 
 PR descriptions use exactly three headings, in this order, and stay concise:
