@@ -6,8 +6,7 @@ import clsx from 'clsx';
 import { Banner, Button, Icon, Sheet, Skeleton, type IconName } from '@ctm/ui';
 import { getErrorMessage } from '../../api/error-message.js';
 import { useAuth } from '../../auth/AuthContext.js';
-import { formatDay, formatTime } from '../../lib/format-task.js';
-import { startOfDay } from '../../lib/task-timing.js';
+import { describeNotification, formatNotificationAge } from '../../lib/format-notification.js';
 import { ICON_BUTTON_CLASS } from '../layout/icon-button.js';
 import type { NotificationDto } from '@ctm/api-client';
 
@@ -23,7 +22,7 @@ const TYPE_ICON: Record<NotificationDto['type'], IconName> = {
     daily_summary: 'list',
 };
 
-/** What has happened since the reader last looked, split into today and before. */
+/** What has happened since the reader last looked, then what they have already seen. */
 export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
     const { t } = useTranslation();
     const { api } = useAuth();
@@ -49,19 +48,11 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
     });
 
     const notifications = query.data ?? [];
-    const unreadCount = notifications.filter((n) => !n.read).length;
-    const midnight = startOfDay(new Date());
+    const unread = notifications.filter((n) => !n.read);
+    const unreadLabel = unread.length > 0 ? t('notifications.panel.unreadCount', { count: unread.length }) : '';
     const groups = [
-        {
-            key: 'today',
-            heading: t('tasks.today'),
-            items: notifications.filter((n) => new Date(n.createdAt) >= midnight),
-        },
-        {
-            key: 'earlier',
-            heading: t('notifications.panel.earlier'),
-            items: notifications.filter((n) => new Date(n.createdAt) < midnight),
-        },
+        { key: 'unread', heading: unreadLabel, items: unread },
+        { key: 'read', heading: t('notifications.panel.read'), items: notifications.filter((n) => n.read) },
     ].filter(({ items }) => items.length > 0);
 
     const handleOpen = (n: NotificationDto): void => {
@@ -83,16 +74,14 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
             dragHandleLabel={t('notifications.panel.close')}
             desktopWidthClassName="md:w-[344px]"
         >
-            <header className="flex shrink-0 items-center gap-2 px-5 pb-4 md:pt-4">
-                <div className="min-w-0 flex-1">
-                    <h2 id={headingId} className="text-base font-semibold text-fg">
-                        {t('notifications.panel.title')}
-                    </h2>
-                    <p aria-live="polite" className="text-[13px] tabular-nums text-muted">
-                        {unreadCount > 0 && t('notifications.panel.unreadCount', { count: unreadCount })}
-                    </p>
-                </div>
-                {unreadCount > 0 && (
+            <header className="flex shrink-0 items-center gap-2 pr-5 pb-3 pl-6 md:pt-4">
+                <h2 id={headingId} className="min-w-0 flex-1 text-base font-semibold text-fg">
+                    {t('notifications.panel.title')}
+                </h2>
+                <p aria-live="polite" className="sr-only">
+                    {unreadLabel}
+                </p>
+                {unread.length > 0 && (
                     <button
                         type="button"
                         onClick={() => markAllMutation.mutate()}
@@ -150,17 +139,20 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
 
                 {groups.map(({ key, heading, items }) => (
                     <section key={key} aria-labelledby={`${headingId}-${key}`}>
-                        <h3 id={`${headingId}-${key}`} className="px-2 pb-1 text-[13px] font-medium text-muted">
+                        <h3
+                            id={`${headingId}-${key}`}
+                            className="px-3 pb-2 text-[13px] font-semibold tabular-nums text-fg"
+                        >
                             {heading}
                         </h3>
-                        <ul>
+                        <ul
+                            className={
+                                key === 'unread' ? 'flex flex-col gap-2' : 'divide-y divide-hair border-t border-hair'
+                            }
+                        >
                             {items.map((n) => (
                                 <li key={n.id}>
-                                    <NotificationRow
-                                        notification={n}
-                                        dated={key === 'earlier'}
-                                        onOpen={() => handleOpen(n)}
-                                    />
+                                    <NotificationRow notification={n} onOpen={() => handleOpen(n)} />
                                 </li>
                             ))}
                         </ul>
@@ -173,55 +165,55 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
 
 type NotificationRowProps = {
     notification: NotificationDto;
-    /** Show the day as well as the time. */
-    dated: boolean;
     onOpen: () => void;
 };
 
-function NotificationRow({ notification, dated, onOpen }: NotificationRowProps): React.JSX.Element {
+/** Boxed while unread, so what is new stands apart from what has been seen. */
+function NotificationRow({ notification, onOpen }: NotificationRowProps): React.JSX.Element {
     const { t, i18n } = useTranslation();
-    const { type, title, body, read, createdAt } = notification;
-    const date = new Date(createdAt);
-    const time = formatTime({ date, locale: i18n.language });
+    const { type, read, createdAt } = notification;
+    const { lead, detail } = describeNotification({ notification, locale: i18n.language, t });
+    const broken = !read && type === 'connector_reconnect';
 
     return (
         <button
             type="button"
             onClick={onOpen}
-            className="flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-ctm px-2 py-[var(--ctm-row-y)] text-left transition-colors duration-press hover:bg-nav-bg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+            className={clsx(
+                'flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-ctm border border-transparent px-3 py-[var(--ctm-row-y)] text-left transition-colors duration-press focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
+                read && 'hover:bg-nav-on-bg',
+                !read && !broken && 'bg-selected hover:border-block-line',
+                broken && 'bg-warn-bg hover:border-warn-line',
+            )}
         >
-            <Icon
-                name={TYPE_ICON[type]}
-                className={clsx('mt-0.5', !read && type === 'connector_reconnect' ? 'text-warn' : 'text-muted')}
-            />
+            <Icon name={TYPE_ICON[type]} className={clsx('mt-0.5', broken ? 'text-warn' : 'text-muted')} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className={clsx('line-clamp-2 text-sm', read ? 'text-muted' : 'font-medium text-fg')}>
-                    {title}
+                    {lead}
                 </span>
-                {body && <span className="line-clamp-2 whitespace-pre-line text-[13px] text-muted">{body}</span>}
-                <time dateTime={createdAt} className="text-xs tabular-nums text-muted">
-                    {dated ? t('tasks.dayAtTime', { day: formatDay({ date, locale: i18n.language }), time }) : time}
-                </time>
+                {detail && (
+                    <span className={clsx('line-clamp-2 text-[13px]', broken ? 'text-warn' : 'text-muted')}>
+                        {detail}
+                    </span>
+                )}
             </span>
-            {!read && (
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent">
-                    <span className="sr-only">{t('notifications.panel.unread')}</span>
-                </span>
-            )}
+            <time dateTime={createdAt} className="mt-0.5 shrink-0 text-xs tabular-nums text-muted">
+                {formatNotificationAge({ date: new Date(createdAt), now: new Date(), locale: i18n.language, t })}
+            </time>
         </button>
     );
 }
 
 /** Resolve the URL to navigate to when a notification is clicked. */
 function resolveUrl(n: NotificationDto): string | null {
-    const { data } = n;
+    const { type, data } = n;
 
+    if (type === 'connector_reconnect') return '/settings/connectors';
     if (!data) return null;
 
     if (data.type === 'reminder' && data.taskId) return `/day?taskId=${data.taskId}`;
     if (data.type === 'reminder') return '/tasks';
     if (data.type === 'upcoming_deadline') return '/tasks?due=today,week';
-    if (data.type === 'connector_reconnect') return '/settings/connectors';
     if (data.type === 'daily_summary') return '/day';
 
     return null;
