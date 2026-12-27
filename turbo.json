@@ -10,6 +10,12 @@
             "dependsOn": ["^build"],
             "outputs": ["dist/**", "build/**", ".docusaurus/**"]
         },
+        "@ctm/web#build": {
+            "dependsOn": ["^build"],
+            "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
+            "outputs": ["dist/**"],
+            "env": ["VITE_SERVICE_WORKER_DISABLED"]
+        },
         "bundle": {
             "dependsOn": ["^build"],
             "outputs": ["dist/**"],

@@ -36,9 +36,23 @@ the `[vars]` block in `wrangler.toml`.
 
 ### Environment Variables
 
-| Variable     | Description                                                                                                                                                                                                                                     |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_ORIGIN` | Origin of `apps/main` (no default — required). Locally it comes from `.env` and is read by the Vite dev proxy; in production it comes from `[vars]` in `wrangler.toml` and is read by the Pages Function. Never a build-time/`VITE_*` variable. |
+| Variable                       | Description                                                                                                                                                                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_ORIGIN`                   | Origin of `apps/main` (no default — required). Locally it comes from `.env` and is read by the Vite dev proxy; in production it comes from `[vars]` in `wrangler.toml` and is read by the Pages Function. Never a build-time/`VITE_*` variable. |
+| `VITE_SERVICE_WORKER_DISABLED` | `true` builds the app without its service worker and removes one already installed in the browser. Unset or `false` includes it. Any other value fails the build.                                                                               |
+
+## Service worker
+
+Production builds include `/sw.js` (`service-worker/`). It caches the app shell and the files in
+`/assets`, so the app opens without a connection. It never handles `/api`, so no task data is
+stored and an offline session shows the login page.
+
+The dev server has no service worker. To test one, build with it enabled and preview the result:
+
+```bash
+VITE_SERVICE_WORKER_DISABLED=false pnpm --filter @ctm/web build
+pnpm --filter @ctm/web preview
+```
 
 ## Commands
 
