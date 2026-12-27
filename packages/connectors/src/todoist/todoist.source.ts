@@ -1,15 +1,23 @@
 import { type Logger, HttpClient } from '@ctm/http-client';
 
 import { TaskConnectorName } from '../types.js';
-import type { CreateTaskDto, ExternalTaskSource, OAuthTokens, RemoteTask, UpdateTaskDto } from '../types.js';
-import type { TodoistTask, TodoistTasksResponse } from './todoist.types.js';
+import type {
+    CreateTaskDto,
+    ExternalTaskSource,
+    FetchChangesParams,
+    OAuthTokens,
+    RemoteChanges,
+    RemoteTask,
+    UpdateTaskDto,
+} from '../types.js';
+import type { TodoistSyncItemsResponse, TodoistTask } from './todoist.types.js';
 import { todoistStringToRrule, rruleToTodoistString } from './todoist-recurrence.js';
 
 /** Central's lowest priority, which is what Todoist calls normal and gives every task by default. */
 const LOWEST_PRIORITY = 4;
 
-/** The most Todoist returns in one response. */
-const MAX_PAGE_SIZE = 200;
+/** Asks Todoist for everything rather than what changed. */
+const FULL_SYNC_TOKEN = '*';
 
 /** Configuration required to instantiate a {@link TodoistTaskSource}. */
 export type TodoistTaskSourceConfig = {
@@ -26,22 +34,21 @@ export class TodoistTaskSource implements ExternalTaskSource {
         this.http = new HttpClient({ baseUrl: 'https://api.todoist.com/api/v1', logger: config.logger });
     }
 
-    /** Fetch all open tasks from the authenticated user's Todoist account. */
-    async fetchTasks(tokens: OAuthTokens): Promise<RemoteTask[]> {
-        const tasks: RemoteTask[] = [];
-        let cursor: string | null = null;
+    /**
+     * Fetch tasks changed since the cursor. The first fetch returns open tasks only; later ones
+     * include tasks completed since.
+     */
+    async fetchChanges({ tokens, cursor }: FetchChangesParams): Promise<RemoteChanges> {
+        const res = await this.http.post<TodoistSyncItemsResponse>(
+            '/sync',
+            { sync_token: cursor ?? FULL_SYNC_TOKEN, resource_types: '["items"]' },
+            { Authorization: `Bearer ${tokens.accessToken}` },
+        );
 
-        do {
-            const query = new URLSearchParams({ limit: String(MAX_PAGE_SIZE), ...(cursor && { cursor }) });
-            const res: TodoistTasksResponse = await this.http.get<TodoistTasksResponse>(`/tasks?${query}`, {
-                Authorization: `Bearer ${tokens.accessToken}`,
-            });
-
-            tasks.push(...res.results.map((t) => this.toRemoteTask(t)));
-            cursor = res.next_cursor;
-        } while (cursor);
-
-        return tasks;
+        return {
+            tasks: res.items.filter((t) => !t.is_deleted).map((t) => this.toRemoteTask(t)),
+            cursor: res.sync_token,
+        };
     }
 
     /** Create a new task in Todoist. */

@@ -1,6 +1,8 @@
 export { ConnectorName, TaskConnectorName, ConnectorType, toConnectorName } from './types.js';
 export type {
     RemoteTask,
+    RemoteChanges,
+    FetchChangesParams,
     OAuthTokens,
     CreateTaskDto,
     UpdateTaskDto,

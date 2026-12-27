@@ -6,7 +6,7 @@ sidebar_position: 4
 
 # Connectors
 
-Connectors link CTM to external task services. Each connector stores encrypted OAuth tokens and syncs tasks every 15 minutes.
+Connectors link CTM to external task services. Each connector stores encrypted OAuth tokens and syncs tasks every hour.
 
 ## Supported sources
 

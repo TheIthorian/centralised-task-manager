@@ -59,10 +59,10 @@ describe('TodoistTaskSource', () => {
         });
     });
 
-    describe('fetchTasks', () => {
+    describe('fetchChanges', () => {
         it('maps Todoist tasks to RemoteTask shape', async () => {
-            mockHttp.get.mockResolvedValue({
-                results: [
+            mockHttp.post.mockResolvedValue({
+                items: [
                     {
                         id: 'task-1',
                         content: 'Buy milk',
@@ -82,14 +82,16 @@ describe('TodoistTaskSource', () => {
                         labels: ['shopping', 'errands'],
                     },
                 ],
-                next_cursor: null,
+                sync_token: 'token-1',
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
-            expect(mockHttp.get).toHaveBeenCalledWith('/tasks?limit=200', {
-                Authorization: 'Bearer test_access_token',
-            });
+            expect(mockHttp.post).toHaveBeenCalledWith(
+                '/sync',
+                { sync_token: '*', resource_types: '["items"]' },
+                { Authorization: 'Bearer test_access_token' },
+            );
             expect(tasks).toHaveLength(1);
             expect(tasks[0]).toMatchObject({
                 sourceId: 'task-1',
@@ -106,36 +108,39 @@ describe('TodoistTaskSource', () => {
             expect(tasks[0].due?.date).toBeInstanceOf(Date);
         });
 
-        it('follows the cursor until every page is read', async () => {
-            const pages = [
-                { results: [{ ...makeTodoistTask({ priority: 1 }), id: 'a' }], next_cursor: 'page2.sig+/=' },
-                { results: [{ ...makeTodoistTask({ priority: 1 }), id: 'b' }], next_cursor: 'page3.sig' },
-                { results: [{ ...makeTodoistTask({ priority: 1 }), id: 'c' }], next_cursor: null },
-            ];
+        it('asks for everything without a cursor and returns the one to resume from', async () => {
+            mockHttp.post.mockResolvedValue({ items: [], sync_token: 'token-1' });
 
-            for (const page of pages) mockHttp.get.mockResolvedValueOnce(page);
+            const changes = await source.fetchChanges({ tokens, cursor: null });
 
-            const tasks = await source.fetchTasks(tokens);
-
-            expect(tasks.map((t) => t.sourceId)).toEqual(['a', 'b', 'c']);
-            expect(mockHttp.get.mock.calls.map(([path]: [string]) => path)).toEqual([
-                '/tasks?limit=200',
-                '/tasks?limit=200&cursor=page2.sig%2B%2F%3D',
-                '/tasks?limit=200&cursor=page3.sig',
-            ]);
+            expect(mockHttp.post.mock.calls[0][1]).toEqual({ sync_token: '*', resource_types: '["items"]' });
+            expect(changes.cursor).toBe('token-1');
         });
 
-        it('fails instead of returning a partial list when a later page fails', async () => {
-            mockHttp.get
-                .mockResolvedValueOnce({ results: [makeTodoistTask({ priority: 1 })], next_cursor: 'page2.sig' })
-                .mockRejectedValueOnce(new ExternalServiceError('Todoist unavailable'));
+        it('resumes from the cursor and reports tasks completed since', async () => {
+            mockHttp.post.mockResolvedValue({
+                items: [{ ...makeTodoistTask({ priority: 1 }), checked: true }],
+                sync_token: 'token-2',
+            });
 
-            await expect(source.fetchTasks(tokens)).rejects.toThrow(ExternalServiceError);
+            const changes = await source.fetchChanges({ tokens, cursor: 'token-1' });
+
+            expect(mockHttp.post.mock.calls[0][1]).toMatchObject({ sync_token: 'token-1' });
+            expect(changes.tasks[0]?.status).toBe('done');
+        });
+
+        it('leaves out deleted tasks', async () => {
+            mockHttp.post.mockResolvedValue({
+                items: [{ ...makeTodoistTask({ priority: 1 }), is_deleted: true }],
+                sync_token: 'token-2',
+            });
+
+            expect((await source.fetchChanges({ tokens, cursor: 'token-1' })).tasks).toEqual([]);
         });
 
         it('maps recurring due dates to RRULE recurrence string', async () => {
-            mockHttp.get.mockResolvedValue({
-                results: [
+            mockHttp.post.mockResolvedValue({
+                items: [
                     {
                         id: 'task-2',
                         content: 'Daily standup',
@@ -155,17 +160,17 @@ describe('TodoistTaskSource', () => {
                         labels: [],
                     },
                 ],
-                next_cursor: null,
+                sync_token: 'token-1',
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].due?.recurrence).toBe('FREQ=DAILY');
         });
 
         it('maps deadline and duration fields', async () => {
-            mockHttp.get.mockResolvedValue({
-                results: [
+            mockHttp.post.mockResolvedValue({
+                items: [
                     {
                         id: 'task-3',
                         content: 'Sprint task',
@@ -179,18 +184,18 @@ describe('TodoistTaskSource', () => {
                         labels: [],
                     },
                 ],
-                next_cursor: null,
+                sync_token: 'token-1',
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].deadline).toBeInstanceOf(Date);
             expect(tasks[0].duration).toEqual({ amount: 90, unit: 'minute' });
         });
 
         it('maps parent_id to parentSourceId', async () => {
-            mockHttp.get.mockResolvedValue({
-                results: [
+            mockHttp.post.mockResolvedValue({
+                items: [
                     {
                         id: 'child-1',
                         content: 'Child task',
@@ -204,17 +209,17 @@ describe('TodoistTaskSource', () => {
                         labels: [],
                     },
                 ],
-                next_cursor: null,
+                sync_token: 'token-1',
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].parentSourceId).toBe('parent-1');
         });
 
         it('maps completed tasks to status "done"', async () => {
-            mockHttp.get.mockResolvedValue({
-                results: [
+            mockHttp.post.mockResolvedValue({
+                items: [
                     {
                         id: 't2',
                         content: 'Done task',
@@ -228,17 +233,17 @@ describe('TodoistTaskSource', () => {
                         labels: [],
                     },
                 ],
-                next_cursor: null,
+                sync_token: 'token-1',
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].status).toBe('done');
         });
 
         it('sets due to null when no due date', async () => {
-            mockHttp.get.mockResolvedValue({
-                results: [
+            mockHttp.post.mockResolvedValue({
+                items: [
                     {
                         id: 't3',
                         content: 'No due',
@@ -252,10 +257,10 @@ describe('TodoistTaskSource', () => {
                         labels: [],
                     },
                 ],
-                next_cursor: null,
+                sync_token: 'token-1',
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].due).toBeNull();
         });
@@ -263,9 +268,9 @@ describe('TodoistTaskSource', () => {
 
     describe('priority', () => {
         it.each(PRIORITY_PAIRS)('reads Todoist $todoist as $central', async ({ central, todoist }) => {
-            mockHttp.get.mockResolvedValue({ results: [makeTodoistTask({ priority: todoist })], next_cursor: null });
+            mockHttp.post.mockResolvedValue({ items: [makeTodoistTask({ priority: todoist })], sync_token: 'token-1' });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].priority).toBe(central);
         });
@@ -414,17 +419,17 @@ describe('TodoistTaskSource', () => {
 
     describe('error handling', () => {
         it('propagates ExternalServiceError from HttpClient', async () => {
-            mockHttp.get.mockRejectedValue(
+            mockHttp.post.mockRejectedValue(
                 new ExternalServiceError('https://api.todoist.com/rest/v2/tasks', 'HTTP 429: rate limited'),
             );
 
-            await expect(source.fetchTasks(tokens)).rejects.toThrow(ExternalServiceError);
+            await expect(source.fetchChanges({ tokens, cursor: null })).rejects.toThrow(ExternalServiceError);
         });
 
         it('rethrows non-http errors unchanged', async () => {
-            mockHttp.get.mockRejectedValue(new TypeError('network fail'));
+            mockHttp.post.mockRejectedValue(new TypeError('network fail'));
 
-            await expect(source.fetchTasks(tokens)).rejects.toThrow(TypeError);
+            await expect(source.fetchChanges({ tokens, cursor: null })).rejects.toThrow(TypeError);
         });
     });
 });

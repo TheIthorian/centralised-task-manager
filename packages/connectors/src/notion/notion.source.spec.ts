@@ -86,9 +86,9 @@ describe('NotionTaskSource', () => {
         expect(source.name).toBe('notion');
     });
 
-    describe('fetchTasks', () => {
+    describe('fetchChanges', () => {
         it('throws when connectionDetails.databaseId is absent', async () => {
-            await expect(source.fetchTasks(tokens)).rejects.toThrow('databaseId is required');
+            await expect(source.fetchChanges({ tokens, cursor: null })).rejects.toThrow('databaseId is required');
         });
 
         it('fetches pages and maps to RemoteTask shape', async () => {
@@ -99,7 +99,7 @@ describe('NotionTaskSource', () => {
             });
             mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(mockHttp.post).toHaveBeenCalledWith('/v1/databases/db-1/query', {}, notionHeaders);
             expect(tasks).toHaveLength(1);
@@ -119,7 +119,7 @@ describe('NotionTaskSource', () => {
                 .mockResolvedValueOnce({ results: [makePage({ id: 'p-2' })], has_more: false, next_cursor: null });
             mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(tasks).toHaveLength(2);
             expect(mockHttp.post).toHaveBeenCalledTimes(2);
@@ -131,6 +131,18 @@ describe('NotionTaskSource', () => {
             );
         });
 
+        it('asks only for pages edited since the cursor', async () => {
+            const cursor = '2026-06-01T10:00:00.000Z';
+            mockHttp.post.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
+
+            await source.fetchChanges({ tokens, connectionDetails, cursor });
+
+            expect(mockHttp.post.mock.calls[0][1]).toEqual({
+                filter: { timestamp: 'last_edited_time', last_edited_time: { on_or_after: cursor } },
+            });
+            expect(mockHttp.get).not.toHaveBeenCalled();
+        });
+
         it('fetches page description from blocks', async () => {
             mockHttp.post.mockResolvedValue({ results: [makePage({ id: 'p-1' })], has_more: false, next_cursor: null });
             mockHttp.get.mockResolvedValue({
@@ -139,7 +151,7 @@ describe('NotionTaskSource', () => {
                 next_cursor: null,
             });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(tasks[0].description).toBe('Hello world');
         });
@@ -152,7 +164,7 @@ describe('NotionTaskSource', () => {
             });
             mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(tasks[0].status).toBe('done');
         });
@@ -165,7 +177,7 @@ describe('NotionTaskSource', () => {
             });
             mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(tasks[0].status).toBe('done');
         });
@@ -182,7 +194,7 @@ describe('NotionTaskSource', () => {
                     next_cursor: null,
                 });
                 mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
-                const tasks = await source.fetchTasks(tokens, connectionDetails);
+                const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
                 expect(tasks[0].priority).toBe(expected);
             }
         });
@@ -195,7 +207,7 @@ describe('NotionTaskSource', () => {
             });
             mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(tasks[0].due?.date).toBeInstanceOf(Date);
             expect(tasks[0].due?.timezone).toBe('UTC');
@@ -210,7 +222,7 @@ describe('NotionTaskSource', () => {
             });
             mockHttp.get.mockResolvedValue({ results: [], has_more: false, next_cursor: null });
 
-            const tasks = await source.fetchTasks(tokens, connectionDetails);
+            const tasks = (await source.fetchChanges({ tokens, connectionDetails, cursor: null })).tasks;
 
             expect(tasks[0].tags).toEqual(['work', 'urgent']);
         });

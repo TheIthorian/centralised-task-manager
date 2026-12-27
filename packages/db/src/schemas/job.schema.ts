@@ -29,9 +29,14 @@ export class Job {
     @Prop({ type: String, default: null })
     error!: string | null;
 
+    /** When MongoDB may delete this record. Null keeps it. */
+    @Prop({ type: Date, default: null })
+    expiresAt!: Date | null;
+
     createdAt?: Date;
     updatedAt?: Date;
 }
 
 export const JobSchema = SchemaFactory.createForClass(Job);
 JobSchema.index({ userId: 1, type: 1, status: 1 });
+JobSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

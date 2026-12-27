@@ -48,8 +48,8 @@ export type TodoistTokenResponse = {
     expires_in?: number;
 };
 
-/** Paginated response envelope for the Todoist tasks list endpoint. */
-export type TodoistTasksResponse = {
-    results: TodoistTask[];
-    next_cursor: string | null;
+/** Response from POST /sync with resource_types ["items"]. */
+export type TodoistSyncItemsResponse = {
+    items: TodoistTask[];
+    sync_token: string;
 };

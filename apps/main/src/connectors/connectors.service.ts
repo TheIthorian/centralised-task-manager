@@ -11,8 +11,27 @@ import { MAX_CONNECTIONS_PER_CONNECTOR } from '../config/limits.js';
 
 type OAuthStatePayload = { sub: string };
 
+const HOUR_MS = 60 * 60 * 1000;
+const SYNC_INTERVAL_MS = HOUR_MS;
+const MAX_SYNC_BACKOFF_MS = 24 * HOUR_MS;
+/** Longer than any first import should take: Notion needs a request per page at three a second. */
+const SYNC_LOCK_MS = HOUR_MS / 2;
+const FAILURES_BEFORE_ALERT = 3;
+const MAX_ERROR_LENGTH = 2000;
+
+/** A connection held for one sync. */
+export type ClaimedConnection = {
+    connection: ConnectorConfigDocument;
+    lockedUntil: Date;
+};
+
+/** Makes the next sync start over at the next opportunity, and stops a running one saving its cursor. */
+const RESTART_SYNC = { syncCursor: null, nextSyncAt: null, syncLockedUntil: null, syncFailures: 0 };
+
 @Injectable()
 export class ConnectorsService {
+    private readonly refreshes = new Map<string, Promise<OAuthTokens>>();
+
     constructor(
         @InjectModel(ConnectorConfig.name) private readonly configModel: Model<ConnectorConfigDocument>,
         private readonly registry: OAuthConnectorRegistry,
@@ -77,6 +96,7 @@ export class ConnectorsService {
                 tokenExpiresAt: tokens.expiresAt,
                 enabled: true,
                 lastError: null,
+                ...RESTART_SYNC,
             },
             { upsert: true, new: true },
         );
@@ -175,7 +195,7 @@ export class ConnectorsService {
     }): Promise<ConnectorConfigDocument> {
         const doc = await this.configModel.findOneAndUpdate(
             { _id: configId, userId: new Types.ObjectId(userId) },
-            patch,
+            { ...patch, ...(patch.settings && RESTART_SYNC) },
             { new: true },
         );
 
@@ -224,37 +244,17 @@ export class ConnectorsService {
             return tokens;
         }
 
-        const connector = this.registry.get(config.source as ConnectorName);
-        const fresh = await connector.refreshToken(tokens);
+        // Providers that rotate refresh tokens reject the second of two concurrent refreshes, and a
+        // health check can easily overlap a sync.
+        const inFlight = this.refreshes.get(connectionId);
 
-        await this.configModel.findByIdAndUpdate(connectionId, {
-            accessToken: this.encryption.encrypt(fresh.accessToken),
-            refreshToken: this.encryption.encrypt(fresh.refreshToken),
-            tokenExpiresAt: fresh.expiresAt,
-        });
+        if (inFlight) return inFlight;
 
-        return fresh;
-    }
+        const refresh = this.refreshTokens({ config, tokens }).finally(() => this.refreshes.delete(connectionId));
 
-    /**
-     * Stream every enabled connection across all users for the given sources. A cursor keeps the
-     * scheduled sync off a single all-users result set, which grows without bound.
-     */
-    async *streamEnabledConnections({
-        sources,
-    }: {
-        sources: ConnectorName[];
-    }): AsyncGenerator<ConnectorConfigDocument> {
-        const cursor = this.configModel.find({ enabled: true, source: { $in: sources } }).cursor();
+        this.refreshes.set(connectionId, refresh);
 
-        // Mongoose's cursor has no iterator return(), so an abandoned loop leaves it open server-side.
-        try {
-            for await (const connection of cursor) {
-                yield connection;
-            }
-        } finally {
-            await cursor.close();
-        }
+        return refresh;
     }
 
     /** Get the stored settings for a connection. Returns empty object if not found. */
@@ -270,11 +270,138 @@ export class ConnectorsService {
         return config.settings ?? {};
     }
 
-    /** Update lastSyncedAt timestamp for a connection. */
-    async updateLastSyncedAt({ userId, connectionId }: { userId: string; connectionId: string }): Promise<void> {
-        await this.configModel.findOneAndUpdate(
-            { _id: connectionId, userId: new Types.ObjectId(userId) },
-            { lastSyncedAt: new Date() },
+    /**
+     * Claim the longest-overdue connection for the scheduled sync, or null when none is due.
+     * Claiming is atomic, so any number of workers can call this at once.
+     */
+    async claimDueConnection({ sources }: { sources: ConnectorName[] }): Promise<ClaimedConnection | null> {
+        const now = new Date();
+
+        return this.claim({
+            filter: {
+                enabled: true,
+                // Not $lte: that would leave out a connection that has never been scheduled.
+                nextSyncAt: { $not: { $gt: now } },
+                $or: sources.map((source) => ({ source, ...this.setupCompleteFilter(source) })),
+            },
+            now,
+        });
+    }
+
+    /** Claim one connection for a sync the user asked for, or null when a sync already holds it. */
+    async claimConnection({
+        userId,
+        connectionId,
+    }: {
+        userId: string;
+        connectionId: string;
+    }): Promise<ClaimedConnection | null> {
+        await this.getConnection({ userId, connectionId });
+
+        return this.claim({
+            filter: { _id: connectionId, userId: new Types.ObjectId(userId) },
+            now: new Date(),
+        });
+    }
+
+    /** Record a finished sync, release the claim and schedule the next one. */
+    async completeSync({ claim, cursor }: { claim: ClaimedConnection; cursor: string | null }): Promise<void> {
+        const now = new Date();
+
+        await this.releaseClaim({
+            claim,
+            patch: {
+                lastSyncedAt: now,
+                lastError: null,
+                syncFailures: 0,
+                nextSyncAt: new Date(now.getTime() + SYNC_INTERVAL_MS),
+                ...(cursor !== null && { syncCursor: cursor }),
+            },
+        });
+    }
+
+    /** Record a failed sync, release the claim and back off before the next attempt. */
+    async failSync({ claim, error }: { claim: ClaimedConnection; error: string }): Promise<void> {
+        const failures = claim.connection.syncFailures + 1;
+        const delay = Math.min(SYNC_INTERVAL_MS * 2 ** (failures - 1), MAX_SYNC_BACKOFF_MS);
+
+        await this.releaseClaim({
+            claim,
+            patch: {
+                syncFailures: failures,
+                nextSyncAt: new Date(Date.now() + delay),
+                // `lastError` triggers a "needs reconnecting" alert, which one provider outage should not.
+                // The cursor goes too, in case the provider no longer accepts it.
+                ...(failures >= FAILURES_BEFORE_ALERT && {
+                    lastError: error.slice(0, MAX_ERROR_LENGTH),
+                    syncCursor: null,
+                }),
+            },
+        });
+    }
+
+    /** Release a claim without recording a result, for a sync that was cancelled. */
+    async abandonSync(claim: ClaimedConnection): Promise<void> {
+        await this.releaseClaim({ claim, patch: { nextSyncAt: new Date(Date.now() + SYNC_INTERVAL_MS) } });
+    }
+
+    private async claim({
+        filter,
+        now,
+    }: {
+        filter: Record<string, unknown>;
+        now: Date;
+    }): Promise<ClaimedConnection | null> {
+        const lockedUntil = new Date(now.getTime() + SYNC_LOCK_MS);
+
+        const connection = await this.configModel.findOneAndUpdate(
+            { ...filter, syncLockedUntil: { $not: { $gt: now } } },
+            { syncLockedUntil: lockedUntil },
+            { new: true, sort: { nextSyncAt: 1 } },
         );
+
+        return connection && { connection, lockedUntil };
+    }
+
+    /** Matches on the claim's own expiry, so a sync that outlived it cannot overwrite its successor. */
+    private async releaseClaim({
+        claim,
+        patch,
+    }: {
+        claim: ClaimedConnection;
+        patch: Record<string, unknown>;
+    }): Promise<void> {
+        await this.configModel.updateOne(
+            { _id: claim.connection._id, syncLockedUntil: claim.lockedUntil },
+            { ...patch, syncLockedUntil: null },
+        );
+    }
+
+    private setupCompleteFilter(source: ConnectorName): Record<string, unknown> {
+        const fields = Object.entries(this.registry.get(source).connectionDetailsSchema);
+
+        return Object.fromEntries(
+            fields
+                .filter(([, field]) => field.inputDefinition.required)
+                .map(([key]) => [`settings.${key}`, { $exists: true }]),
+        );
+    }
+
+    private async refreshTokens({
+        config,
+        tokens,
+    }: {
+        config: ConnectorConfigDocument;
+        tokens: OAuthTokens;
+    }): Promise<OAuthTokens> {
+        const fresh = await this.registry.get(config.source as ConnectorName).refreshToken(tokens);
+
+        await this.configModel.findByIdAndUpdate(config._id, {
+            accessToken: this.encryption.encrypt(fresh.accessToken),
+            refreshToken: this.encryption.encrypt(fresh.refreshToken),
+            tokenExpiresAt: fresh.expiresAt,
+        });
+
+        return fresh;
     }
 }

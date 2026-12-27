@@ -1,3 +1,9 @@
+/** A page of any Google Tasks collection. */
+export type GooglePage<T> = {
+    items?: T[];
+    nextPageToken?: string;
+};
+
 /** A Google Tasks task list container. */
 export interface GoogleTaskList {
     id: string;

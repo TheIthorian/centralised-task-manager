@@ -6,7 +6,7 @@ import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule, getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { ConnectorsService } from './connectors.service.js';
+import { ConnectorsService, type ClaimedConnection } from './connectors.service.js';
 import { ConnectorConfig, ConnectorConfigSchema, type ConnectorConfigDocument } from '@ctm/db';
 import { EncryptionService } from './encryption.service.js';
 import { JwtService } from '@nestjs/jwt';
@@ -21,6 +21,7 @@ const freshTokens: OAuthTokens = {
 
 function makeService(configOverrides: Record<string, unknown> = {}) {
     const config = {
+        _id: new Types.ObjectId(),
         accessToken: 'enc-access',
         refreshToken: 'enc-refresh',
         tokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour from now
@@ -83,6 +84,15 @@ describe('ConnectorsService.ensureFreshTokens', () => {
         expect(result.accessToken).toBe(freshTokens.accessToken);
     });
 
+    it('shares one refresh between concurrent callers', async () => {
+        const { service, mockConnector } = makeService({ tokenExpiresAt: new Date() });
+        const ids = { userId: new Types.ObjectId().toString(), connectionId: new Types.ObjectId().toString() };
+
+        await Promise.all([service.ensureFreshTokens(ids), service.ensureFreshTokens(ids)]);
+
+        expect(mockConnector.refreshToken).toHaveBeenCalledTimes(1);
+    });
+
     it('throws NotFoundException when no config found', async () => {
         const { service, mockModel } = makeService();
         mockModel.findOne.mockResolvedValue(null);
@@ -110,6 +120,12 @@ describe('ConnectorsService connections (real DB)', () => {
         resolveAccountIdentity: vi.fn(async () => ({ externalAccountId, email: 'e@x.com' })),
     };
 
+    const getConnector = (source: ConnectorName): object => ({
+        ...mockConnector,
+        connectionDetailsSchema:
+            source === ConnectorName.Notion ? { databaseId: { inputDefinition: { required: true } } } : {},
+    });
+
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
             imports: [
@@ -119,7 +135,7 @@ describe('ConnectorsService connections (real DB)', () => {
             ],
             providers: [
                 ConnectorsService,
-                { provide: OAuthConnectorRegistry, useValue: { get: () => mockConnector } },
+                { provide: OAuthConnectorRegistry, useValue: { get: getConnector } },
                 { provide: EncryptionService, useValue: { encrypt: (v: string) => v, decrypt: (v: string) => v } },
                 { provide: JwtService, useValue: {} },
             ],
@@ -183,87 +199,100 @@ describe('ConnectorsService connections (real DB)', () => {
         ).resolves.toBeDefined();
     });
 
-    void model;
-});
+    describe('claiming a sync', () => {
+        const HOUR = 60 * 60 * 1000;
 
-describe('ConnectorsService.streamEnabledConnections', () => {
-    function makeStreamingService({ docs, nextError }: { docs: string[]; nextError?: Error }) {
-        const close = vi.fn().mockResolvedValue(undefined);
-        const cursor = {
-            close,
-            async *[Symbol.asyncIterator](): AsyncGenerator<{ label: string }> {
-                for (const label of docs) {
-                    yield { label };
-                }
-
-                if (nextError) throw nextError;
-            },
-        };
-        const model = { find: vi.fn().mockReturnValue({ cursor: () => cursor }) };
-
-        const service = new ConnectorsService(
-            model as unknown as Model<ConnectorConfigDocument>,
-            {} as unknown as OAuthConnectorRegistry,
-            {} as unknown as EncryptionService,
-            {} as unknown as JwtService,
-        );
-
-        return { service, model, close };
-    }
-
-    it('closes the cursor after the stream is exhausted', async () => {
-        const { service, model, close } = makeStreamingService({ docs: ['a', 'b'] });
-
-        const seen = [];
-
-        for await (const doc of service.streamEnabledConnections({ sources: [ConnectorName.GoogleTasks] })) {
-            seen.push(doc);
+        async function seedConnection(overrides: Record<string, unknown> = {}): Promise<ConnectorConfigDocument> {
+            return model.create({
+                userId: new Types.ObjectId(),
+                source: ConnectorName.Todoist,
+                externalAccountId: `claim-${new Types.ObjectId().toString()}`,
+                accessToken: 'a',
+                refreshToken: 'r',
+                tokenExpiresAt: new Date(Date.now() + HOUR),
+                ...overrides,
+            });
         }
 
-        expect(seen).toHaveLength(2);
-        expect(model.find).toHaveBeenCalledWith({ enabled: true, source: { $in: [ConnectorName.GoogleTasks] } });
-        expect(close).toHaveBeenCalledTimes(1);
-    });
-
-    it('closes the cursor when the consumer breaks out early', async () => {
-        const { service, close } = makeStreamingService({ docs: ['a', 'b'] });
-
-        for await (const _doc of service.streamEnabledConnections({ sources: [ConnectorName.GoogleTasks] })) {
-            break;
+        async function claimOwn(doc: ConnectorConfigDocument): Promise<ClaimedConnection | null> {
+            return service.claimConnection({ userId: String(doc.userId), connectionId: String(doc._id) });
         }
 
-        expect(close).toHaveBeenCalledTimes(1);
-    });
+        async function claimAllDue(): Promise<string[]> {
+            const ids: string[] = [];
 
-    it('closes the cursor when the consumer throws', async () => {
-        const { service, close } = makeStreamingService({ docs: ['a', 'b'] });
+            for (;;) {
+                const claim = await service.claimDueConnection({
+                    sources: [ConnectorName.Todoist, ConnectorName.Notion],
+                });
 
-        await expect(
-            (async () => {
-                for await (const _doc of service.streamEnabledConnections({
-                    sources: [ConnectorName.GoogleTasks],
-                })) {
-                    throw new Error('consumer blew up');
-                }
-            })(),
-        ).rejects.toThrow('consumer blew up');
+                if (!claim) break;
 
-        expect(close).toHaveBeenCalledTimes(1);
-    });
+                ids.push(String(claim.connection._id));
+            }
 
-    it('closes the cursor when the cursor itself errors', async () => {
-        const { service, close } = makeStreamingService({ docs: ['a'], nextError: new Error('cursor died') });
+            // Tests leave their rows behind, and these would be due again on every later run.
+            await model.updateMany({ _id: { $in: ids } }, { enabled: false });
 
-        await expect(
-            (async () => {
-                for await (const _doc of service.streamEnabledConnections({
-                    sources: [ConnectorName.GoogleTasks],
-                })) {
-                    // drain
-                }
-            })(),
-        ).rejects.toThrow('cursor died');
+            return ids;
+        }
 
-        expect(close).toHaveBeenCalledTimes(1);
+        it('claims due and never-scheduled connections, and nothing else', async () => {
+            const neverScheduled = await seedConnection();
+            const overdue = await seedConnection({ nextSyncAt: new Date(Date.now() - 1000) });
+            const later = await seedConnection({ nextSyncAt: new Date(Date.now() + HOUR) });
+            const disabled = await seedConnection({ enabled: false });
+            const unfinished = await seedConnection({ source: ConnectorName.Notion });
+            const ready = await seedConnection({ source: ConnectorName.Notion, settings: { databaseId: 'db' } });
+
+            const claimed = await claimAllDue();
+
+            expect(claimed).toEqual(expect.arrayContaining([neverScheduled.id, overdue.id, ready.id]));
+
+            for (const doc of [later, disabled, unfinished]) expect(claimed).not.toContain(doc.id);
+        });
+
+        it('gives a connection to one caller at a time', async () => {
+            const doc = await seedConnection();
+
+            const claims = await Promise.all([claimOwn(doc), claimOwn(doc), claimOwn(doc)]);
+
+            expect(claims.filter(Boolean)).toHaveLength(1);
+        });
+
+        it('completeSync saves the cursor, clears errors and schedules the next hour', async () => {
+            const doc = await seedConnection({ syncFailures: 4, lastError: 'old' });
+            const claim = (await claimOwn(doc))!;
+
+            await service.completeSync({ claim, cursor: 'c2' });
+
+            const saved = (await model.findById(doc._id))!;
+            expect(saved).toMatchObject({ syncCursor: 'c2', lastError: null, syncFailures: 0, syncLockedUntil: null });
+            expect(saved.nextSyncAt!.getTime()).toBeGreaterThan(Date.now() + HOUR - 60_000);
+        });
+
+        it('failSync backs off, and reports an error and starts over only once failures persist', async () => {
+            const doc = await seedConnection({ syncCursor: 'c1' });
+
+            await service.failSync({ claim: (await claimOwn(doc))!, error: 'down' });
+            expect(await model.findById(doc._id)).toMatchObject({ lastError: null, syncCursor: 'c1' });
+
+            await service.failSync({ claim: (await claimOwn(doc))!, error: 'down' });
+            await service.failSync({ claim: (await claimOwn(doc))!, error: 'down' });
+
+            const saved = (await model.findById(doc._id))!;
+            expect(saved).toMatchObject({ lastError: 'down', syncFailures: 3, syncCursor: null });
+            expect(saved.nextSyncAt!.getTime()).toBeGreaterThan(Date.now() + 4 * HOUR - 60_000);
+        });
+
+        it('starts over when settings change, even under a running sync', async () => {
+            const doc = await seedConnection({ syncCursor: 'old-database' });
+            const claim = (await claimOwn(doc))!;
+
+            await service.update({ configId: doc.id, userId: String(doc.userId), patch: { settings: { a: 1 } } });
+            await service.completeSync({ claim, cursor: 'also-old-database' });
+
+            expect(await model.findById(doc._id)).toMatchObject({ syncCursor: null, nextSyncAt: null });
+        });
     });
 });
