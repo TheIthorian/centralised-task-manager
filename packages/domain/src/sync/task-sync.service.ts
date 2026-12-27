@@ -218,7 +218,7 @@ export class TaskSyncService {
                     heldBack,
                 };
             })
-            .filter(({ changes, heldBack }) => changes.length > 0 || heldBack.length > 0);
+            .filter(({ changes }) => changes.length > 0);
 
         return { mode, total: items.length, items: items.slice(0, MAX_PREVIEW_ITEMS) };
     }

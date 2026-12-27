@@ -47,7 +47,7 @@ Visit that URL in a browser to authorise CTM. The callback is handled automatica
 
 ## 3. List your tasks
 
-Once a connector is set up, the sync worker mirrors tasks within ~15 minutes:
+Once a connector is set up, tasks are synced every hour:
 
 ```http
 GET /tasks

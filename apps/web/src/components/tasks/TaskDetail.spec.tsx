@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TaskDto } from '@ctm/api-client';
+import { SyncMode, type TaskDto } from '@ctm/api-client';
 import { renderInWorkspace } from '../../test-render.js';
 import { dueOn, makeTask } from '../../test-tasks.js';
 import { TaskDetailHost } from './TaskDetailHost.js';
@@ -13,6 +13,7 @@ const api = {
     deleteTask: vi.fn(),
     setTaskStatus: vi.fn(),
     setFuzzyDeadline: vi.fn(),
+    listConnectors: vi.fn(),
 };
 
 vi.mock('../../auth/AuthContext.js', () => ({ useAuth: () => ({ api }) }));
@@ -32,6 +33,7 @@ describe('task detail', () => {
         api.setFuzzyDeadline.mockResolvedValue(dated);
         api.setTaskStatus.mockResolvedValue(dated);
         api.deleteTask.mockResolvedValue(undefined);
+        api.listConnectors.mockResolvedValue([]);
     });
 
     it('leaves the date alone when only the title changed', async () => {
@@ -45,6 +47,19 @@ describe('task detail', () => {
         expect(api.updateTask.mock.calls[0]?.[0].dto).toMatchObject({ title: 'Renew insurance today' });
         expect(api.updateTask.mock.calls[0]?.[0].dto).not.toHaveProperty('due');
         expect(api.setFuzzyDeadline).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { mode: SyncMode.TwoWay, note: /are sent to Todoist.*this task repeats/ },
+        { mode: SyncMode.TickOff, note: /also completes it in Todoist/ },
+        { mode: undefined, note: /is not connected/ },
+    ])('says where changes go when the account is $mode', async ({ mode, note }) => {
+        const accounts = mode ? [{ externalAccountId: 'acct', syncMode: mode }] : [];
+        api.listConnectors.mockResolvedValue([{ source: 'todoist', accounts }]);
+
+        await open({ ...dated, source: 'todoist', externalAccountId: 'acct' });
+
+        expect(await screen.findByText(note)).toBeInTheDocument();
     });
 
     it('turns a date into a window', async () => {
@@ -107,12 +122,6 @@ describe('task detail', () => {
 
         expect(await screen.findByText('Not saved')).toBeInTheDocument();
         expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Renew insurance!');
-    });
-
-    it('is plain about what happens to edits of a synced task', async () => {
-        await open({ ...dated, source: 'notion' });
-
-        expect(screen.getByText(/not sent to Notion/)).toBeInTheDocument();
     });
 
     it('opens a completed task that is not in the open list', async () => {

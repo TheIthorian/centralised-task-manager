@@ -7,6 +7,8 @@ import { accountName, ConnectionProblem } from '../../lib/connection-status.js';
 import { getSourceBrand, getSourceLabel } from '../../lib/source-labels.js';
 import { ICON_BUTTON_CLASS } from '../layout/icon-button.js';
 import { NotionDatabasePicker } from './NotionDatabasePicker.js';
+import { SyncHistory } from './SyncHistory.js';
+import { SyncSettings } from './SyncSettings.js';
 
 export type ConnectionDetailProps = {
     connector: ConnectorStatusDto;
@@ -104,8 +106,15 @@ export function ConnectionDetail({
                             {t('connections.sync.now')}
                         </Button>
                     )}
-                    <SyncResult job={job} />
+                    <SyncResult job={job} source={source} />
                 </div>
+            )}
+
+            {isTaskSync && problem === null && (
+                <>
+                    <SyncSettings account={account} source={source} busy={busy} onReconnect={onReconnect} />
+                    <SyncHistory connectionId={account.connectionId} source={source} />
+                </>
             )}
 
             {!isTaskSync && (
@@ -144,14 +153,12 @@ export function ConnectionDetail({
     );
 }
 
-function SyncResult({ job }: { job?: TaskSyncJobDto }): React.JSX.Element {
+function SyncResult({ job, source }: { job?: TaskSyncJobDto; source: string }): React.JSX.Element {
     const { t } = useTranslation();
 
     return (
         <div aria-live="polite" className="flex flex-col gap-1 text-sm text-muted">
-            {(job?.status === 'queued' || job?.status === 'running') && (
-                <p>{t(job.stage === 'upserting' ? 'connections.sync.saving' : 'connections.sync.fetching')}</p>
-            )}
+            {(job?.status === 'queued' || job?.status === 'running') && <p>{t(progressKey(job.stage))}</p>}
             {job?.status === 'failed' && (
                 <p className="text-warn">
                     {t('connections.sync.failed')} {job.error}
@@ -161,6 +168,12 @@ function SyncResult({ job }: { job?: TaskSyncJobDto }): React.JSX.Element {
                 <>
                     <p>{t('connections.sync.done', { count: job.synced })}</p>
                     {job.skipped > 0 && <p>{t('connections.sync.skipped', { count: job.skipped })}</p>}
+                    {job.pushed > 0 && <p>{t('connections.sync.pushed', { count: job.pushed, source })}</p>}
+                    {job.pushFailed > 0 && (
+                        <p className="text-warn">
+                            {t('connections.sync.pushFailed', { count: job.pushFailed, source })}
+                        </p>
+                    )}
                     {job.droppedOverQuota > 0 && (
                         <p className="text-warn">{t('connections.sync.overLimit', { count: job.droppedOverQuota })}</p>
                     )}
@@ -168,4 +181,18 @@ function SyncResult({ job }: { job?: TaskSyncJobDto }): React.JSX.Element {
             )}
         </div>
     );
+}
+
+function progressKey(
+    stage: TaskSyncJobDto['stage'],
+): 'connections.sync.saving' | 'connections.sync.sending' | 'connections.sync.fetching' {
+    switch (stage) {
+        case 'upserting':
+            return 'connections.sync.saving';
+        case 'pushing':
+            return 'connections.sync.sending';
+        case 'fetching':
+        case null:
+            return 'connections.sync.fetching';
+    }
 }
