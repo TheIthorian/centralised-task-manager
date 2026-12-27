@@ -12,6 +12,6 @@ Syncing pulls tasks from an external source (e.g. Todoist) into the local MongoD
 - **Merging**: each task keeps `syncBase`, the values its source last held. A side that differs from it is the side that changed. When both did, the account's `conflictWinner` decides, one field at a time.
 - **Ledger**: every change sent, refused or overruled is a `SyncWrite`, kept for 90 days. Undoing one makes an ordinary edit, which the next sync sends.
 - **One sync at a time**: a sync claims its connection first. Asking for a sync while one is running returns the running job.
-- **Job lifecycle** — sync runs are tracked as persistent jobs so clients can poll or receive real-time progress, and so failed syncs are visible rather than silent.
+- **Job lifecycle** — sync runs are tracked as persistent jobs so clients can poll or receive real-time progress, and so failed syncs are visible rather than silent. Claiming a connection fails any job a restart left open on it.
 - **Cancellation** — long-running syncs can be cancelled mid-flight, which matters when a user disconnects a source or triggers a fresh sync.
-- **Real-time progress** — Socket.IO pushes stage transitions to the client so the UI can show live feedback without polling.
+- **Real-time progress** — Socket.IO pushes stage transitions to the client so the UI can show live feedback. An event sent while a client is disconnected is not repeated, so clients also poll a running job.

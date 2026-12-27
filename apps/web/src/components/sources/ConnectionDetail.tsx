@@ -86,7 +86,7 @@ export function ConnectionDetail({
                 <div className="flex flex-col items-start gap-3">
                     <p className="text-sm text-fg">
                         {account.lastSynced
-                            ? t('connections.lastChecked', {
+                            ? t('connections.lastRefreshed', {
                                   when: new Intl.DateTimeFormat(i18n.language, {
                                       weekday: 'short',
                                       day: 'numeric',
@@ -95,7 +95,7 @@ export function ConnectionDetail({
                                       minute: '2-digit',
                                   }).format(new Date(account.lastSynced)),
                               })
-                            : t('connections.neverChecked')}
+                            : t('connections.neverRefreshed')}
                     </p>
                     {syncing && job ? (
                         <Button variant="secondary" onClick={() => onCancelSync(job.id)} disabled={busy}>

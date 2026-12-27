@@ -31,11 +31,10 @@ describe('useNotificationSocket', () => {
 
         renderHook(() => useNotificationSocket(api), { wrapper });
 
-        expect(mockIo).toHaveBeenCalledWith('/notifications', {
-            path: '/api/socket.io',
-            transports: ['websocket'],
-            auth: { token: 'token-123' },
-        });
+        expect(mockIo).toHaveBeenCalledWith(
+            '/notifications',
+            expect.objectContaining({ path: '/api/socket.io', transports: ['websocket'] }),
+        );
     });
 
     it('does not connect when there is no access token', () => {

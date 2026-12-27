@@ -89,7 +89,7 @@ export class SyncService {
         const updated = await this.taskSyncModel.findOneAndUpdate(
             { _id: jobId, status: { $in: ['queued', 'running'] } },
             { status: 'cancelled', completedAt: new Date() },
-            { new: true },
+            { returnDocument: 'after' },
         );
 
         if (updated) this.gateway.emitProgress(userId, updated);
@@ -120,6 +120,13 @@ export class SyncService {
         claim: ClaimedConnection;
         expiresAt: Date | null;
     }): Promise<TaskSyncJobDocument> {
+        // The claim proves nothing else is syncing this connection, so a job still open was cut off
+        // by a restart. Left open, whoever is following it would wait for ever.
+        await this.taskSyncModel.updateMany(
+            { userId: connection.userId, connectionId: String(connection._id), status: { $in: ['queued', 'running'] } },
+            { status: 'failed', error: 'The sync was interrupted.', completedAt: new Date() },
+        );
+
         return this.taskSyncModel.create({
             userId: connection.userId,
             connectionId: String(connection._id),
@@ -242,7 +249,7 @@ export class SyncService {
         const job = await this.taskSyncModel.findOneAndUpdate(
             { _id: jobId, status: { $in: ['queued', 'running'] } },
             patch,
-            { new: true },
+            { returnDocument: 'after' },
         );
 
         if (job) this.gateway.emitProgress(userId, job);

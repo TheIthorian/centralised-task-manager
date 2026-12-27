@@ -18,12 +18,13 @@ vi.mock('socket.io-client', () => ({
 }));
 
 const mockApi = {
-    getAccessToken: vi.fn(() => 'token-abc'),
+    getFreshAccessToken: vi.fn(async () => 'token-abc'),
     listConnectors: vi.fn(),
     getConnectorHealth: vi.fn(),
     listTasks: vi.fn(async () => []),
     disconnectConnector: vi.fn(async () => undefined),
     syncConnector: vi.fn(),
+    getSyncJob: vi.fn(),
     listNotionDatabases: vi.fn(),
     setConnectionDetails: vi.fn(async () => undefined),
     updateSyncSettings: vi.fn(async () => undefined),
@@ -95,26 +96,20 @@ function syncJob(overrides: Partial<TaskSyncJobDto> = {}): TaskSyncJobDto {
 describe('ConnectorsPage', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockApi.getAccessToken.mockReturnValue('token-abc');
         mockApi.listConnectors.mockResolvedValue([]);
         mockApi.getConnectorHealth.mockResolvedValue([]);
         mockApi.listSyncWrites.mockResolvedValue([]);
     });
 
     // Regression: socket.io derives the namespace from the URI's pathname. `SyncGateway`
-    // is on the default `/` namespace, so the client must connect with no namespace
-    // argument (implicit same-origin default) and carry the proxy handshake through
+    // is on the default `/` namespace, so the client must ask for `/` and carry the proxy handshake through
     // `path` only — passing `config.apiUrl` (`/api`) here would request the
     // nonexistent `/api` namespace.
     it('connects to the default namespace via the proxied socket.io path', async () => {
         render(<ConnectorsPage />, { wrapper });
 
         await waitFor(() => {
-            expect(mockIo).toHaveBeenCalledWith({
-                path: '/api/socket.io',
-                auth: { token: 'token-abc' },
-                transports: ['websocket'],
-            });
+            expect(mockIo).toHaveBeenCalledWith('/', expect.objectContaining({ path: '/api/socket.io' }));
         });
     });
 
@@ -147,6 +142,7 @@ describe('ConnectorsPage', () => {
     it('follows a sync to its result', async () => {
         mockApi.listConnectors.mockResolvedValue([connector()]);
         mockApi.syncConnector.mockResolvedValue(syncJob());
+        mockApi.getSyncJob.mockResolvedValue(syncJob());
         render(<ConnectorsPage />, { wrapper });
 
         await userEvent.click(await screen.findByRole('button', { name: /me@example\.com/ }));
@@ -155,6 +151,39 @@ describe('ConnectorsPage', () => {
 
         const onProgress = mockSocket.on.mock.calls.find(([event]) => event === 'sync:progress')?.[1];
         act(() => onProgress(syncJob({ status: 'done', synced: 3 })));
+
+        expect(screen.getByText(t('connections.sync.done', { count: 3 }))).toBeInTheDocument();
+    });
+
+    it('finishes a sync whose progress events never arrive', async () => {
+        mockApi.listConnectors.mockResolvedValue([connector()]);
+        mockApi.syncConnector.mockResolvedValue(syncJob());
+        mockApi.getSyncJob
+            .mockResolvedValueOnce(syncJob({ status: 'running' }))
+            .mockResolvedValue(syncJob({ status: 'done', synced: 3 }));
+        render(<ConnectorsPage />, { wrapper });
+
+        await userEvent.click(await screen.findByRole('button', { name: /me@example\.com/ }));
+        await userEvent.click(screen.getByRole('button', { name: t('connections.sync.now') }));
+
+        expect(
+            await screen.findByText(t('connections.sync.done', { count: 3 }), {}, { timeout: 4000 }),
+        ).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: t('connections.sync.now') })).toBeEnabled();
+    });
+
+    it('ignores an old update for a sync that has finished', async () => {
+        mockApi.listConnectors.mockResolvedValue([connector()]);
+        mockApi.syncConnector.mockResolvedValue(syncJob());
+        mockApi.getSyncJob.mockResolvedValue(syncJob({ status: 'done', synced: 3 }));
+        render(<ConnectorsPage />, { wrapper });
+
+        await userEvent.click(await screen.findByRole('button', { name: /me@example\.com/ }));
+        await userEvent.click(screen.getByRole('button', { name: t('connections.sync.now') }));
+        await screen.findByText(t('connections.sync.done', { count: 3 }));
+
+        const onProgress = mockSocket.on.mock.calls.find(([event]) => event === 'sync:progress')?.[1];
+        act(() => onProgress(syncJob({ status: 'running' })));
 
         expect(screen.getByText(t('connections.sync.done', { count: 3 }))).toBeInTheDocument();
     });

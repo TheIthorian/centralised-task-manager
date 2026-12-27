@@ -119,6 +119,26 @@ describe('SyncService per connection', () => {
         jobModel = moduleRef.get<Model<TaskSyncJobDocument>>(getModelToken(TASK_SYNC_JOB_MODEL));
     });
 
+    it('closes a job a restart cut off when the connection is next synced', async () => {
+        const cutOff = await jobModel.create({
+            userId: new Types.ObjectId(userId),
+            connectionId,
+            source: 'google_tasks',
+            status: 'running',
+        });
+        const elsewhere = await jobModel.create({
+            userId: new Types.ObjectId(userId),
+            connectionId: otherConnectionId,
+            source: 'google_tasks',
+            status: 'running',
+        });
+
+        await service.runScheduled(claim);
+
+        expect((await jobModel.findById(cutOff._id))?.status).toBe('failed');
+        expect((await jobModel.findById(elsewhere._id))?.status).toBe('running');
+    });
+
     it('createJob + runSync syncs a single connection and stamps its account', async () => {
         const job = await service.createJob({ userId, connectionId });
 

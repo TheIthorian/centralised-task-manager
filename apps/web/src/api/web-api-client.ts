@@ -193,7 +193,11 @@ export class WebApiClient {
 
     /** Get the status of a sync job. */
     async getSyncJob({ connectionId, jobId }: WebGetSyncJobParams): Promise<TaskSyncJobDto> {
-        return this.execute({ request: () => this.apiClient.getSyncJob({ connectionId, jobId }) });
+        return this.execute({
+            request: () => this.apiClient.getSyncJob({ connectionId, jobId }),
+            // Polled, so one outage would raise a toast for every attempt.
+            toastOnError: false,
+        });
     }
 
     /** Cancel a sync job. */
@@ -364,8 +368,15 @@ export class WebApiClient {
         });
     }
 
-    /** Return the current access token (used for WebSocket authentication). */
+    /** Return the current access token, which may have expired. */
     getAccessToken(): string | null {
+        return this.accessToken;
+    }
+
+    /** Return an access token that is still valid, refreshing it first when it is about to expire. */
+    async getFreshAccessToken(): Promise<string | null> {
+        await this.refreshIfExpiring();
+
         return this.accessToken;
     }
 
@@ -398,6 +409,18 @@ export class WebApiClient {
         return Date.now() >= this.expiresAt - EXPIRY_SKEW_MS;
     }
 
+    private async refreshIfExpiring(): Promise<void> {
+        if (!this.isAccessTokenExpiring()) return;
+
+        try {
+            const tokens = await this.refreshOnce();
+
+            this.setTokens({ accessToken: tokens.accessToken, expiresIn: tokens.expiresIn });
+        } catch {
+            this.expiresAt = null;
+        }
+    }
+
     /**
      * Single-flight around the underlying refresh call. `refreshTokens` rotates the
      * cookie server-side (the old record is deleted), so a second overlapping call
@@ -423,15 +446,7 @@ export class WebApiClient {
     }): Promise<T> {
         // Access tokens live ~2 minutes, so without this most requests after a short idle
         // would spend a round trip getting a 401 first. Failures fall through to that path.
-        if (retryOnUnauthorized && this.isAccessTokenExpiring()) {
-            try {
-                const tokens = await this.refreshOnce();
-
-                this.setTokens({ accessToken: tokens.accessToken, expiresIn: tokens.expiresIn });
-            } catch {
-                this.expiresAt = null;
-            }
-        }
+        if (retryOnUnauthorized) await this.refreshIfExpiring();
 
         try {
             return await request();

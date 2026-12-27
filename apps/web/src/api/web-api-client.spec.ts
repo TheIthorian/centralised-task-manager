@@ -144,6 +144,18 @@ describe('WebApiClient', () => {
             expect(client.getAccessToken()).toBe('renewed');
         });
 
+        it('refreshes an expiring token before handing it out for a live connection', async () => {
+            const user = { id: '1', email: 'a@b.com' };
+            mockApiClient.login.mockResolvedValueOnce({ accessToken: 'short-lived', expiresIn: 10, user });
+            mockApiClient.refresh.mockResolvedValueOnce({ accessToken: 'renewed', expiresIn: 120, user });
+
+            const client = buildClient();
+
+            await client.login({ email: 'a@b.com', password: 'pw' });
+
+            expect(await client.getFreshAccessToken()).toBe('renewed');
+        });
+
         it('does not refresh while the access token is still fresh', async () => {
             mockApiClient.login.mockResolvedValueOnce({
                 accessToken: 'fresh',
