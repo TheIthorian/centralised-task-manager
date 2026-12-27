@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { InternalError, QuotaExceededError } from '@ctm/errors';
+import { InternalError, QuotaExceededError, ValidationError } from '@ctm/errors';
 import { InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
 import { Model, Types } from 'mongoose';
 import { ConnectorName, OAuthConnectorRegistry } from '@ctm/connectors';
 import type { OAuthTokens } from '@ctm/connectors';
-import { ConnectorConfig, type ConnectorConfigDocument } from '@ctm/db';
+import { TaskSyncService } from '@ctm/domain';
+import { ConflictWinner, ConnectorConfig, SyncMode, type ConnectorConfigDocument } from '@ctm/db';
 import { EncryptionService } from './encryption.service.js';
 import { MAX_CONNECTIONS_PER_CONNECTOR } from '../config/limits.js';
 
@@ -28,6 +29,14 @@ export type ClaimedConnection = {
 /** Makes the next sync start over at the next opportunity, and stops a running one saving its cursor. */
 const RESTART_SYNC = { syncCursor: null, nextSyncAt: null, syncLockedUntil: null, syncFailures: 0 };
 
+/**
+ * Whether Central may write to an account. Connections made before this was recorded asked Todoist
+ * for read access only.
+ */
+export function hasWriteAccess({ source, writeAccess }: ConnectorConfigDocument): boolean {
+    return writeAccess ?? source !== ConnectorName.Todoist;
+}
+
 @Injectable()
 export class ConnectorsService {
     private readonly refreshes = new Map<string, Promise<OAuthTokens>>();
@@ -37,6 +46,7 @@ export class ConnectorsService {
         private readonly registry: OAuthConnectorRegistry,
         private readonly encryption: EncryptionService,
         private readonly jwt: JwtService,
+        private readonly taskSync: TaskSyncService,
     ) {}
 
     /** List all available connector source names. */
@@ -96,7 +106,9 @@ export class ConnectorsService {
                 tokenExpiresAt: tokens.expiresAt,
                 enabled: true,
                 lastError: null,
+                writeAccess: true,
                 ...RESTART_SYNC,
+                $setOnInsert: { syncMode: SyncMode.TickOff },
             },
             { upsert: true, new: true },
         );
@@ -204,6 +216,29 @@ export class ConnectorsService {
         return doc;
     }
 
+    /** Choose which changes a connection sends and how its conflicts settle, then ask it to sync. */
+    async updateSyncSettings({
+        userId,
+        connectionId,
+        mode,
+        conflictWinner,
+    }: {
+        userId: string;
+        connectionId: string;
+        mode: SyncMode;
+        conflictWinner: ConflictWinner;
+    }): Promise<ConnectorConfigDocument> {
+        const connection = await this.getConnection({ userId, connectionId });
+
+        if (mode !== SyncMode.ReadOnly && !hasWriteAccess(connection)) {
+            throw new ValidationError('Reconnect this account to let Central make changes to it');
+        }
+
+        connection.set({ syncMode: mode, conflictWinner, syncRequestedAt: new Date() });
+
+        return connection.save({ validateModifiedOnly: true });
+    }
+
     /** Remove a single connection by id. */
     async removeConnection({ userId, connectionId }: { userId: string; connectionId: string }): Promise<void> {
         const result = await this.configModel.deleteOne({
@@ -212,6 +247,8 @@ export class ConnectorsService {
         });
 
         if (result.deletedCount === 0) throw new NotFoundException('Connection not found');
+
+        await this.taskSync.forgetAccount({ connectionId });
     }
 
     /** Get decrypted OAuthTokens for a connection. Throws NotFoundException if not connected. */
@@ -280,8 +317,16 @@ export class ConnectorsService {
         return this.claim({
             filter: {
                 enabled: true,
-                // Not $lte: that would leave out a connection that has never been scheduled.
-                nextSyncAt: { $not: { $gt: now } },
+                $and: [
+                    {
+                        $or: [
+                            // Not $lte: that would leave out a connection that has never been scheduled.
+                            { nextSyncAt: { $not: { $gt: now } } },
+                            // A failing connection waits out its backoff however much is edited.
+                            { syncRequestedAt: { $ne: null }, syncFailures: 0 },
+                        ],
+                    },
+                ],
                 $or: sources.map((source) => ({ source, ...this.setupCompleteFilter(source) })),
             },
             now,
@@ -315,7 +360,7 @@ export class ConnectorsService {
                 lastError: null,
                 syncFailures: 0,
                 nextSyncAt: new Date(now.getTime() + SYNC_INTERVAL_MS),
-                ...(cursor !== null && { syncCursor: cursor }),
+                ...(cursor !== null && { syncCursor: cursor, syncBaseReady: true }),
             },
         });
     }
@@ -356,7 +401,7 @@ export class ConnectorsService {
 
         const connection = await this.configModel.findOneAndUpdate(
             { ...filter, syncLockedUntil: { $not: { $gt: now } } },
-            { syncLockedUntil: lockedUntil },
+            { syncLockedUntil: lockedUntil, syncRequestedAt: null },
             { new: true, sort: { nextSyncAt: 1 } },
         );
 

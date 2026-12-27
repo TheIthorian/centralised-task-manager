@@ -1,7 +1,8 @@
 import { type Logger, HttpClient } from '@ctm/http-client';
 import { ExternalServiceError } from '@ctm/errors';
 
-import { TaskConnectorName } from '../types.js';
+import { truncateToDay } from '../due-date.js';
+import { TaskConnectorName, TaskField } from '../types.js';
 import { timestampCursor } from '../change-cursor.js';
 import { mapWithConcurrency } from '../map-with-concurrency.js';
 import type {
@@ -11,7 +12,8 @@ import type {
     OAuthTokens,
     RemoteChanges,
     RemoteTask,
-    UpdateTaskDto,
+    TaskFields,
+    UpdateTaskParams,
 } from '../types.js';
 import type { GooglePage, GoogleTaskList, GoogleTask } from './google-tasks.types.js';
 
@@ -28,6 +30,12 @@ export type GoogleTasksTaskSourceConfig = {
 /** ExternalTaskSource implementation for the Google Tasks API. */
 export class GoogleTasksTaskSource implements ExternalTaskSource {
     readonly name = TaskConnectorName.GoogleTasks;
+    readonly writableFields: ReadonlySet<TaskField> = new Set([
+        TaskField.Title,
+        TaskField.Description,
+        TaskField.Status,
+        TaskField.Due,
+    ]);
 
     private readonly http: HttpClient;
 
@@ -43,20 +51,27 @@ export class GoogleTasksTaskSource implements ExternalTaskSource {
         // Google hides a task completed in its own apps. An update has to include those or the
         // completion is never seen, while a first import leaves them out as finished history.
         const query: Record<string, string> = cursor
-            ? { showCompleted: 'true', showHidden: 'true', updatedMin: cursor }
+            ? { showCompleted: 'true', showHidden: 'true', showDeleted: 'true', updatedMin: cursor }
             : { showCompleted: 'true', showHidden: 'false' };
 
-        const tasksByList = await mapWithConcurrency({
+        const itemsByList = await mapWithConcurrency({
             items: lists,
             limit: MAX_CONCURRENT_REQUESTS,
             fn: async (list) => {
                 const items = await this.fetchAllPages<GoogleTask>({ path: `/lists/${list.id}/tasks`, tokens, query });
 
-                return items.filter((t) => !t.deleted).map((t) => this.toRemoteTask(list.id, t));
+                return items.map((item) => ({ listId: list.id, item }));
             },
         });
+        const items = itemsByList.flat();
 
-        return { tasks: tasksByList.flat(), cursor: nextCursor };
+        return {
+            tasks: items.filter(({ item }) => !item.deleted).map(({ listId, item }) => this.toRemoteTask(listId, item)),
+            deletedSourceIds: items
+                .filter(({ item }) => item.deleted)
+                .map(({ listId, item }) => `${listId}:${item.id}`),
+            cursor: nextCursor,
+        };
     }
 
     /** Create a new task in the first task list. */
@@ -75,30 +90,32 @@ export class GoogleTasksTaskSource implements ExternalTaskSource {
         return this.toRemoteTask(listId, created);
     }
 
-    /** Update an existing task. */
-    async updateTask(tokens: OAuthTokens, sourceId: string, patch: UpdateTaskDto): Promise<RemoteTask> {
+    /** Update, complete or reopen a task. */
+    async updateTask({ tokens, sourceId, changes }: UpdateTaskParams): Promise<TaskField[]> {
         const [listId, taskId] = this.splitSourceId(sourceId);
-        const updated = await this.http.patch<GoogleTask>(
+        const { title, description, due, status } = changes;
+
+        await this.http.patch<unknown>(
             `/lists/${listId}/tasks/${taskId}`,
             {
-                title: patch.title,
-                notes: patch.description,
-                due: patch.due?.date.toISOString(),
+                ...(title !== undefined && { title }),
+                ...(description !== undefined && { notes: description ?? '' }),
+                ...(due !== undefined && { due: due && truncateToDay(due.date).toISOString() }),
+                ...(status !== undefined && { status: status === 'done' ? 'completed' : 'needsAction' }),
             },
             { Authorization: `Bearer ${tokens.accessToken}` },
         );
 
-        return this.toRemoteTask(listId, updated);
+        return Object.keys(changes) as TaskField[];
     }
 
-    /** Mark a task as completed. */
-    async completeTask(tokens: OAuthTokens, sourceId: string): Promise<void> {
-        const [listId, taskId] = this.splitSourceId(sourceId);
-        await this.http.patch<unknown>(
-            `/lists/${listId}/tasks/${taskId}`,
-            { status: 'completed' },
-            { Authorization: `Bearer ${tokens.accessToken}` },
-        );
+    /** Google Tasks keeps only the day of a due date. */
+    toSourceFields(fields: TaskFields): TaskFields {
+        return {
+            ...fields,
+            description: fields.description || null,
+            due: fields.due && { date: truncateToDay(fields.due.date), timezone: null, recurrence: null },
+        };
     }
 
     /** Delete a task. */
@@ -157,7 +174,7 @@ export class GoogleTasksTaskSource implements ExternalTaskSource {
         return {
             sourceId: `${listId}:${task.id}`,
             title: task.title,
-            description: task.notes ?? null,
+            description: task.notes || null,
             status: task.status === 'completed' ? 'done' : 'open',
             priority: null,
             due: task.due ? { date: new Date(task.due), timezone: null, recurrence: null } : null,
@@ -165,6 +182,7 @@ export class GoogleTasksTaskSource implements ExternalTaskSource {
             duration: null,
             parentSourceId: null,
             tags: [],
+            updatedAt: new Date(task.updated),
         };
     }
 }

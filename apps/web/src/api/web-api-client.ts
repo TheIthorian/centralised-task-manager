@@ -16,9 +16,15 @@ import {
     type OkDto,
     type UpdateNotificationPreferencesDto,
     type ReminderDto,
+    type PreviewSyncParams,
+    type SyncPreviewDto,
+    type SyncSettingsDto,
+    type SyncWriteDto,
     type TaskDto,
     type TaskSyncJobDto,
     type TokenPair,
+    type UndoSyncWriteParams,
+    type UpdateSyncSettingsParams,
     type UserDto,
 } from '@ctm/api-client';
 import type {
@@ -193,6 +199,26 @@ export class WebApiClient {
     /** Cancel a sync job. */
     async cancelSyncJob({ connectionId, jobId }: WebCancelSyncJobParams): Promise<void> {
         await this.execute({ request: () => this.apiClient.cancelSyncJob({ connectionId, jobId }) });
+    }
+
+    /** Choose which changes a connection sends and how its conflicts settle. */
+    async updateSyncSettings(params: UpdateSyncSettingsParams): Promise<SyncSettingsDto> {
+        return this.execute({ request: () => this.apiClient.updateSyncSettings(params) });
+    }
+
+    /** List what switching to a sync mode would send, without sending it. */
+    async previewSync(params: PreviewSyncParams): Promise<SyncPreviewDto> {
+        return this.execute({ request: () => this.apiClient.previewSync(params) });
+    }
+
+    /** List a connection's most recent changes, newest first. */
+    async listSyncWrites({ connectionId }: { connectionId: string }): Promise<SyncWriteDto[]> {
+        return this.execute({ request: () => this.apiClient.listSyncWrites({ connectionId }) });
+    }
+
+    /** Reverse one synced change. */
+    async undoSyncWrite(params: UndoSyncWriteParams): Promise<SyncWriteDto> {
+        return this.execute({ request: () => this.apiClient.undoSyncWrite(params) });
     }
 
     /** Get the current user profile. */

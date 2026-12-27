@@ -1,6 +1,6 @@
 export { ApiClientError, CtmApiClient } from './client.js';
 export { CtmAdminClient } from './admin-client.js';
-export { ConnectorType } from './types.js';
+export { ConflictWinner, ConnectorType, SyncMode, SyncWriteKind, SyncWriteStatus, TaskField } from './types.js';
 export { TokenGrant } from './client.types.js';
 export type {
     AdminApiClientOptions,
@@ -30,7 +30,11 @@ export type {
     GetOAuthClientInfoParams,
     SetFuzzyDeadlineParams,
     SetTaskStatusParams,
+    ListSyncWritesParams,
+    PreviewSyncParams,
     SyncConnectorParams,
+    UndoSyncWriteParams,
+    UpdateSyncSettingsParams,
     UpdateMeParams,
     UpdateNotificationPreferencesParams,
     UpdateTaskParams,
@@ -79,6 +83,12 @@ export type {
     OkDto,
     UpdateConnectorResponseDto,
     ReminderDto,
+    SyncFieldChangeDto,
+    SyncFieldValue,
+    SyncPreviewDto,
+    SyncPreviewItemDto,
+    SyncSettingsDto,
+    SyncWriteDto,
     TaskSyncJobDto,
     UpdateUserDto,
     LoginDto,

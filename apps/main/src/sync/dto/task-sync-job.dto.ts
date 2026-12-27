@@ -7,10 +7,12 @@ export class TaskSyncJobDto implements ITaskSyncJobDto {
     status!: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
     source!: string;
     connectionId!: string;
-    stage!: 'fetching' | 'upserting' | null;
+    stage!: 'fetching' | 'upserting' | 'pushing' | null;
     synced!: number;
     skipped!: number;
     droppedOverQuota!: number;
+    pushed!: number;
+    pushFailed!: number;
     error!: string | null;
     completedAt!: string | null;
 }

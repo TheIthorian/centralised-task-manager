@@ -1,17 +1,12 @@
 import { NotFoundError, QuotaExceededError, ValidationError } from '@ctm/errors';
 import { runInTransaction, type RelationType, type TaskDocument } from '@ctm/db';
-import { TaskConnectorName, type RemoteTask } from '@ctm/connectors';
 import { Types, type ClientSession, type Model } from 'mongoose';
 import { Task, newReminder, relate, unrelate } from './task.js';
 import type { TaskId } from './ids.js';
 import type { Deadline, DueDate } from './deadline.js';
 import { MAX_TASKS_PER_USER } from './limits.js';
-import type {
-    CreateTaskInput,
-    ListTasksQuery,
-    UpdateTaskInput,
-    UpsertFromRemoteResult,
-} from './tasks.types.js';
+import type { LocalChanges } from '../sync/local-changes.js';
+import type { CreateTaskInput, ListTasksQuery, UpdateTaskInput } from './tasks.types.js';
 
 /** Source name reserved for tasks stored only in CTM (no external connector). */
 const LOCAL_SOURCE = 'local';
@@ -19,19 +14,24 @@ const LOCAL_SOURCE = 'local';
 /** Task reads and writes. Framework-free: construct it with a model and call it from anywhere. */
 export class TasksService {
     private readonly taskModel: Model<TaskDocument>;
+    private readonly localChanges: LocalChanges | undefined;
     private readonly maxTasksPerUser: number;
     private readonly onTransactionsUnavailable: (() => void) | undefined;
 
     constructor({
         taskModel,
+        localChanges,
         maxTasksPerUser,
         onTransactionsUnavailable,
     }: {
         taskModel: Model<TaskDocument>;
+        /** Leave out where edits never need to reach a task's source. */
+        localChanges?: LocalChanges;
         maxTasksPerUser?: number;
         onTransactionsUnavailable?: () => void;
     }) {
         this.taskModel = taskModel;
+        this.localChanges = localChanges;
         this.maxTasksPerUser = maxTasksPerUser ?? MAX_TASKS_PER_USER;
         this.onTransactionsUnavailable = onTransactionsUnavailable;
     }
@@ -156,7 +156,6 @@ export class TasksService {
 
         const { due, deadlineDate } = parseDueFields(input);
 
-        // Outbound sync (CTM → external source) is disabled; all creates are local-only.
         const [created] = await this.taskModel.create(
             [
                 {
@@ -196,7 +195,6 @@ export class TasksService {
         const doc = await this.findOne({ taskId, userId, session });
         const { due, deadlineDate } = parseDueFields(input);
 
-        // Outbound sync (CTM → external source) is disabled; all updates are local-only.
         doc.set({
             ...(input.title !== undefined && { title: input.title }),
             ...(input.description !== undefined && { description: input.description }),
@@ -211,14 +209,12 @@ export class TasksService {
             doc.set(Task.fromState(doc).withDeadline({ kind: 'exact', due }).toState());
         }
 
-        await doc.save({ session, validateModifiedOnly: true });
+        await this.saveEdit({ doc, session });
 
         return doc;
     }
 
-    /** Set task status to 'open' or 'done'.
-     *  Remote sources (Todoist, Google Tasks) do not support uncomplete, so this is a local-only
-     *  change: uncompleting a task that came from a connector will not reopen it at the source. */
+    /** Set task status to 'open' or 'done'. */
     async setStatus({
         taskId,
         userId,
@@ -232,10 +228,9 @@ export class TasksService {
     }): Promise<TaskDocument> {
         const doc = await this.findOne({ taskId, userId, session });
 
-        // Outbound sync (CTM → external source) is disabled; status changes are local-only.
         doc.set(Task.fromState(doc).withStatus(status).toState());
 
-        await doc.save({ session, validateModifiedOnly: true });
+        await this.saveEdit({ doc, session });
 
         return doc;
     }
@@ -310,11 +305,10 @@ export class TasksService {
     /** Delete a task and clear every relation pointing at it. Both writes commit together. */
     async remove({ taskId, userId }: { taskId: string; userId: string }): Promise<void> {
         await this.withSession(async (session) => {
-            await this.findOne({ taskId, userId, session });
-
+            const task = await this.findOne({ taskId, userId, session });
             const taskObjectId = new Types.ObjectId(taskId);
 
-            // Outbound sync (CTM → external source) is disabled; deletes are local-only.
+            await this.localChanges?.recordDelete({ task, session });
             await this.taskModel.deleteOne({ _id: taskId }, { session });
 
             await this.taskModel.updateMany(
@@ -374,162 +368,17 @@ export class TasksService {
         await doc.save({ session, validateModifiedOnly: true });
     }
 
-    /** Pull-sync: upsert remote tasks into CTM. CTM-local changes win — any task where
-     *  updatedAt > createdAt (i.e. edited in CTM) is skipped. Existing tasks are fetched in a single query and
-     *  updates are applied via bulkWrite to avoid N+1 DB calls. Uses timestamps: false so
-     *  that Mongoose does not bump updatedAt during sync writes, preserving the user-edit signal. */
-    async upsertFromRemote({
-        userId,
-        source,
-        externalAccountId,
-        remoteTasks,
-        session,
-    }: {
-        userId: string;
-        source: TaskConnectorName;
-        externalAccountId: string;
-        remoteTasks: RemoteTask[];
-        session?: ClientSession;
-    }): Promise<UpsertFromRemoteResult> {
-        if (remoteTasks.length === 0) return { synced: 0, skipped: 0, droppedOverQuota: 0 };
-
-        const userObjectId = new Types.ObjectId(userId);
-        const sourceIds = remoteTasks.map((r) => r.sourceId);
-
-        const existingTasks = await this.taskModel
-            .find({
-                userId: userObjectId,
-                source,
-                externalAccountId,
-                sourceId: { $in: sourceIds },
-            })
-            .session(session ?? null);
-
-        const existingBySourceId = new Map(existingTasks.map((t) => [t.sourceId, t]));
-        const now = new Date();
-
-        let insertBudget = await this.remainingTaskCapacity({ userId, session });
-        let synced = 0;
-        let skipped = 0;
-        let droppedOverQuota = 0;
-
-        // Pre-generate _ids for root inserts so child tasks can reference them in the same batch
-        const newIdBySourceId = new Map<string, TaskId>();
-
-        for (const remote of remoteTasks) {
-            if (!existingBySourceId.has(remote.sourceId)) {
-                newIdBySourceId.set(remote.sourceId, new Types.ObjectId());
-            }
-        }
-
-        const ops: Parameters<typeof this.taskModel.bulkWrite>[0] = [];
-
-        // Process in two passes: roots first, then children — only for inserts
-        const roots = remoteTasks.filter((r) => r.parentSourceId === null);
-        const children = remoteTasks.filter((r) => r.parentSourceId !== null);
-
-        const buildInsert = (remote: RemoteTask, id: TaskId): object => {
-            const parentSourceId = remote.parentSourceId;
-            let parentObjectId: TaskId | null = null;
-
-            if (parentSourceId) {
-                const existingParent = existingBySourceId.get(parentSourceId);
-
-                if (existingParent) {
-                    parentObjectId = existingParent._id as TaskId;
-                } else {
-                    parentObjectId = newIdBySourceId.get(parentSourceId) ?? null;
-                }
-            }
-
-            const relations = parentObjectId ? [{ type: 'parent' as RelationType, targetTaskId: parentObjectId }] : [];
-
-            return {
-                _id: id,
-                userId: userObjectId,
-                source,
-                externalAccountId,
-                sourceId: remote.sourceId,
-                title: remote.title,
-                description: remote.description ?? null,
-                status: remote.status,
-                priority: (remote.priority ?? null) as 1 | 2 | 3 | 4 | null,
-                tags: remote.tags,
-                due: remote.due ?? null,
-                deadlineDate: remote.deadline ?? null,
-                duration: remote.duration ?? null,
-                relations,
-                createdAt: now,
-                updatedAt: now,
-                syncedAt: now,
-            };
-        };
-
-        const buildUpdate = (remote: RemoteTask): object => ({
-            title: remote.title,
-            description: remote.description ?? null,
-            status: remote.status,
-            priority: (remote.priority ?? null) as 1 | 2 | 3 | 4 | null,
-            tags: remote.tags,
-            due: remote.due ?? null,
-            deadlineDate: remote.deadline ?? null,
-            duration: remote.duration ?? null,
-            syncedAt: now,
-        });
-
-        for (const remote of [...roots, ...children]) {
-            const existing = existingBySourceId.get(remote.sourceId);
-
-            if (!existing) {
-                // A runaway import must not be able to fill the database: existing tasks keep
-                // syncing, new ones stop at the cap. Counted separately from `skipped` so the
-                // caller can tell the user their account is full rather than silently losing tasks.
-                if (insertBudget === 0) {
-                    droppedOverQuota++;
-                    continue;
-                }
-
-                insertBudget--;
-
-                const id = newIdBySourceId.get(remote.sourceId)!;
-
-                ops.push({ insertOne: { document: buildInsert(remote, id) } });
-                synced++;
-                continue;
-            }
-
-            const referenceTime = existing.createdAt ?? existing.syncedAt;
-            const hasLocalChanges =
-                existing.updatedAt !== undefined && referenceTime !== undefined && existing.updatedAt > referenceTime;
-
-            if (hasLocalChanges) {
-                skipped++;
-                continue;
-            }
-
-            ops.push({
-                updateOne: {
-                    filter: { _id: existing._id },
-                    update: { $set: buildUpdate(remote) },
-                },
-            });
-
-            synced++;
-        }
-
-        if (ops.length > 0) {
-            // Cast needed: Mongoose typings don't expose the `timestamps` bulkWrite option
-            await this.taskModel.bulkWrite(ops, { timestamps: false, session } as Parameters<
-                typeof this.taskModel.bulkWrite
-            >[1]);
-        }
-
-        return { synced, skipped, droppedOverQuota };
-    }
-
     /** Run `fn` in a transaction on this service's own connection. */
     private async withSession<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
         return runInTransaction({ connection: this.taskModel.db, fn, onDegraded: this.onTransactionsUnavailable });
+    }
+
+    private async saveEdit({ doc, session }: { doc: TaskDocument; session?: ClientSession }): Promise<void> {
+        if (this.localChanges) {
+            await this.localChanges.save({ task: doc, session });
+        } else {
+            await doc.save({ session, validateModifiedOnly: true });
+        }
     }
 
     private async applyRelationChange({
@@ -565,9 +414,7 @@ export class TasksService {
 
             const danglingTargetId = new Types.ObjectId(targetTaskId);
 
-            sourceDoc.set(
-                Task.fromState(sourceDoc).removeRelation({ type, targetTaskId: danglingTargetId }).toState(),
-            );
+            sourceDoc.set(Task.fromState(sourceDoc).removeRelation({ type, targetTaskId: danglingTargetId }).toState());
 
             await sourceDoc.save({ session, validateModifiedOnly: true });
 
@@ -609,19 +456,13 @@ export class TasksService {
 
         doc.set(Task.fromState(doc).withDeadline(deadline).toState());
 
-        await doc.save({ session, validateModifiedOnly: true });
+        await this.saveEdit({ doc, session });
 
         return doc;
     }
 
     /** How many more tasks this user may store before hitting the per-account cap. */
-    private async remainingTaskCapacity({
-        userId,
-        session,
-    }: {
-        userId: string;
-        session?: ClientSession;
-    }): Promise<number> {
+    async remainingTaskCapacity({ userId, session }: { userId: string; session?: ClientSession }): Promise<number> {
         const count = await this.taskModel
             .countDocuments({ userId: new Types.ObjectId(userId) })
             .session(session ?? null);

@@ -1,3 +1,5 @@
+import type { ConflictWinner, SyncMode } from '../sync/sync.types.js';
+
 export enum ConnectorType {
     TaskSync = 'task_sync',
     Notification = 'notification',
@@ -39,7 +41,13 @@ export type ConnectorAccountDto = {
     email: string | null;
     label: string | null;
     lastSynced?: string;
+    /** Why recent syncs failed, once several have in a row. */
+    lastError: string | null;
     setupRequired: boolean;
+    syncMode: SyncMode;
+    conflictWinner: ConflictWinner;
+    /** False when the account has to be reconnected before Central can change anything in it. */
+    writeAccess: boolean;
 };
 
 /** Connection status for a single task source connector (now multi-account). */

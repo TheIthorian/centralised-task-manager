@@ -53,3 +53,16 @@ export type TodoistSyncItemsResponse = {
     items: TodoistTask[];
     sync_token: string;
 };
+
+/** One write in a POST /sync request. */
+export type TodoistCommand = {
+    type: 'item_update' | 'item_close' | 'item_uncomplete';
+    /** Todoist skips a command whose uuid it has already run. */
+    uuid: string;
+    args: Record<string, unknown>;
+};
+
+/** Response from POST /sync with commands. Keyed by command uuid. */
+export type TodoistCommandsResponse = {
+    sync_status: Record<string, 'ok' | { error: string; error_code: number; http_code?: number }>;
+};

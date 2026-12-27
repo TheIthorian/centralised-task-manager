@@ -1,7 +1,13 @@
 import { type Logger, HttpClient } from '@ctm/http-client';
 
 import { ConnectorName, ConnectorType } from '../types.js';
-import type { AccountIdentity, ConnectionDetailsSchema, HealthCheckResult, OAuthConnector, OAuthTokens } from '../types.js';
+import type {
+    AccountIdentity,
+    ConnectionDetailsSchema,
+    HealthCheckResult,
+    OAuthConnector,
+    OAuthTokens,
+} from '../types.js';
 import type { TodoistSyncUserResponse, TodoistTokenResponse } from './todoist.types.js';
 
 /** Configuration required to instantiate a {@link TodoistOAuthConnector}. */
@@ -54,7 +60,7 @@ export class TodoistOAuthConnector implements OAuthConnector {
     getAuthUrl(userId: string): string {
         const params = new URLSearchParams({
             client_id: this.config.clientId,
-            scope: 'task:add,data:read,data:delete',
+            scope: 'data:read_write,data:delete',
             state: userId,
             redirect_uri: this.config.redirectUri,
         });

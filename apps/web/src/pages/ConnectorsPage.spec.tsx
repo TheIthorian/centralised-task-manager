@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { t } from 'i18next';
 import { axe } from 'jest-axe';
-import { ConnectorType } from '@ctm/api-client';
+import { ConflictWinner, ConnectorType, SyncMode, SyncWriteKind, SyncWriteStatus, TaskField } from '@ctm/api-client';
 import type { ConnectorAccountDto, ConnectorStatusDto, TaskSyncJobDto } from '@ctm/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -26,6 +26,10 @@ const mockApi = {
     syncConnector: vi.fn(),
     listNotionDatabases: vi.fn(),
     setConnectionDetails: vi.fn(async () => undefined),
+    updateSyncSettings: vi.fn(async () => undefined),
+    previewSync: vi.fn(),
+    listSyncWrites: vi.fn(),
+    undoSyncWrite: vi.fn(async () => undefined),
 };
 
 vi.mock('../auth/AuthContext.js', () => ({
@@ -50,7 +54,11 @@ function account(overrides: Partial<ConnectorAccountDto> = {}): ConnectorAccount
         externalAccountId: 'ext-1',
         email: 'me@example.com',
         label: null,
+        lastError: null,
         setupRequired: false,
+        syncMode: SyncMode.TickOff,
+        conflictWinner: ConflictWinner.Newest,
+        writeAccess: true,
         ...overrides,
     };
 }
@@ -75,6 +83,8 @@ function syncJob(overrides: Partial<TaskSyncJobDto> = {}): TaskSyncJobDto {
         synced: 0,
         skipped: 0,
         droppedOverQuota: 0,
+        pushed: 0,
+        pushFailed: 0,
         type: 'task_sync',
         error: null,
         completedAt: null,
@@ -88,6 +98,7 @@ describe('ConnectorsPage', () => {
         mockApi.getAccessToken.mockReturnValue('token-abc');
         mockApi.listConnectors.mockResolvedValue([]);
         mockApi.getConnectorHealth.mockResolvedValue([]);
+        mockApi.listSyncWrites.mockResolvedValue([]);
     });
 
     // Regression: socket.io derives the namespace from the URI's pathname. `SyncGateway`
@@ -175,5 +186,94 @@ describe('ConnectorsPage', () => {
         expect(await screen.findByText('Access denied')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: t('common.dismiss') }));
         expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+    });
+
+    describe('sync settings', () => {
+        const source = 'Todoist';
+        const change = { field: TaskField.Title, before: 'Old', after: 'New' };
+        const mode = (value: SyncMode): string => t(`connections.settings.modes.${value}.label`, { source });
+
+        async function open(overrides: Partial<ConnectorAccountDto> = {}): Promise<HTMLElement> {
+            mockApi.listConnectors.mockResolvedValue([connector({ accounts: [account(overrides)] })]);
+            const { container } = render(<ConnectorsPage />, { wrapper });
+
+            await userEvent.click(await screen.findByRole('button', { name: /me@example\.com/ }));
+
+            return container;
+        }
+
+        it('shows what would be sent before allowing more, and sends nothing until confirmed', async () => {
+            mockApi.previewSync.mockResolvedValue({
+                mode: SyncMode.TwoWay,
+                ready: true,
+                total: 1,
+                items: [{ taskId: 't1', title: 'New', changes: [change], heldBack: [] }],
+            });
+            const container = await open();
+
+            await userEvent.click(screen.getByRole('radio', { name: mode(SyncMode.TwoWay) }));
+
+            expect(await screen.findByText('Title: Old to New')).toBeInTheDocument();
+            expect(mockApi.updateSyncSettings).not.toHaveBeenCalled();
+            expect(await axe(container)).toHaveNoViolations();
+
+            await userEvent.click(screen.getByRole('button', { name: t('connections.preview.confirm') }));
+
+            expect(mockApi.updateSyncSettings).toHaveBeenCalledWith({
+                connectionId: 'conn-1',
+                settings: { mode: SyncMode.TwoWay, conflictWinner: ConflictWinner.Newest },
+            });
+        });
+
+        it('cannot be turned on before the source has been read in full', async () => {
+            mockApi.previewSync.mockResolvedValue({ mode: SyncMode.TwoWay, ready: false, total: 0, items: [] });
+            await open();
+
+            await userEvent.click(screen.getByRole('radio', { name: mode(SyncMode.TwoWay) }));
+
+            await screen.findByText(t('connections.preview.notReady', { source }));
+            expect(screen.getByRole('button', { name: t('connections.preview.confirm') })).toBeDisabled();
+        });
+
+        it('sends less at once, without asking', async () => {
+            await open();
+
+            await userEvent.click(screen.getByRole('radio', { name: mode(SyncMode.ReadOnly) }));
+
+            expect(mockApi.previewSync).not.toHaveBeenCalled();
+            expect(mockApi.updateSyncSettings).toHaveBeenCalledWith(
+                expect.objectContaining({ settings: expect.objectContaining({ mode: SyncMode.ReadOnly }) }),
+            );
+        });
+
+        it('asks a read-only sign-in to reconnect first', async () => {
+            await open({ writeAccess: false, syncMode: SyncMode.ReadOnly });
+
+            expect(screen.getByRole('radio', { name: mode(SyncMode.TwoWay) })).toBeDisabled();
+            expect(screen.getByRole('button', { name: t('connections.reconnect.action') })).toBeEnabled();
+        });
+
+        it('undoes a change from the history', async () => {
+            mockApi.listSyncWrites.mockResolvedValue([
+                {
+                    id: 'w1',
+                    taskId: 't1',
+                    title: 'New',
+                    kind: SyncWriteKind.Conflict,
+                    status: SyncWriteStatus.Applied,
+                    changes: [change],
+                    error: null,
+                    createdAt: '2026-06-01T10:00:00.000Z',
+                },
+            ]);
+            await open();
+
+            expect(await screen.findByText('Title: kept New instead of Old')).toBeInTheDocument();
+            await userEvent.click(
+                screen.getByRole('button', { name: t('connections.history.undoLabel', { title: 'New' }) }),
+            );
+
+            expect(mockApi.undoSyncWrite).toHaveBeenCalledWith({ connectionId: 'conn-1', writeId: 'w1' });
+        });
     });
 });

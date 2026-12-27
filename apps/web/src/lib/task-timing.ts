@@ -118,7 +118,7 @@ export function daysBetween({ from, to }: { from: Date; to: Date }): number {
 }
 
 /** Connectors without a time of day send midnight UTC, so that instant means "no time". */
-function isDateOnly(iso: string): boolean {
+export function isDateOnly(iso: string): boolean {
     return iso.length === 10 || /T00:00(:00(\.0+)?)?(Z|\+00:00)?$/.test(iso);
 }
 

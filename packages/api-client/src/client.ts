@@ -45,8 +45,15 @@ import { SyncClient } from './domains/sync/sync.client.js';
 import type {
     CancelSyncJobParams,
     GetSyncJobParams,
+    ListSyncWritesParams,
+    PreviewSyncParams,
     SyncConnectorParams,
+    SyncPreviewDto,
+    SyncSettingsDto,
+    SyncWriteDto,
     TaskSyncJobDto,
+    UndoSyncWriteParams,
+    UpdateSyncSettingsParams,
 } from './domains/sync/sync.types.js';
 import { TasksClient } from './domains/tasks/tasks.client.js';
 import type {
@@ -257,6 +264,26 @@ export class CtmApiClient {
     /** Cancel a sync job. */
     async cancelSyncJob(params: CancelSyncJobParams): Promise<void> {
         await this.sync.cancelSyncJob(params);
+    }
+
+    /** Choose which changes a connection sends and how its conflicts settle. */
+    async updateSyncSettings(params: UpdateSyncSettingsParams): Promise<SyncSettingsDto> {
+        return this.sync.updateSyncSettings(params);
+    }
+
+    /** List what switching to a sync mode would send, without sending it. */
+    async previewSync(params: PreviewSyncParams): Promise<SyncPreviewDto> {
+        return this.sync.previewSync(params);
+    }
+
+    /** List a connection's most recent changes, newest first. */
+    async listSyncWrites(params: ListSyncWritesParams): Promise<SyncWriteDto[]> {
+        return this.sync.listSyncWrites(params);
+    }
+
+    /** Reverse one synced change. */
+    async undoSyncWrite(params: UndoSyncWriteParams): Promise<SyncWriteDto> {
+        return this.sync.undoSyncWrite(params);
     }
 
     /** Get the current user's profile. */

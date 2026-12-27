@@ -44,6 +44,7 @@ export type NotionPropertyValue =
 export type NotionPage = {
     id: string;
     archived: boolean;
+    last_edited_time?: string;
     properties: Record<string, NotionPropertyValue>;
 };
 
@@ -51,6 +52,18 @@ export type NotionPage = {
 export type NotionDatabase = {
     id: string;
     title: NotionRichText[];
+};
+
+/** Response from GET /v1/databases/:id, reduced to what identifies a status option. */
+export type NotionDatabaseSchema = {
+    properties: Record<
+        string,
+        {
+            type: string;
+            status?: { options: NotionSelectOption[] };
+            select?: { options: NotionSelectOption[] };
+        }
+    >;
 };
 
 /** Response from POST /v1/databases/:id/query */

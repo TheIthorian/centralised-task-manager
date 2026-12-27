@@ -26,7 +26,7 @@ import {
 } from './dto/connector-response.dto.js';
 import { OkDto } from '../common/dto/ok.dto.js';
 import { JwtAuthGuard } from '../tokens/jwt-auth.guard.js';
-import { ConnectorsService } from './connectors.service.js';
+import { ConnectorsService, hasWriteAccess } from './connectors.service.js';
 import { ConnectionDetailsValidator } from './connection-details-validator.service.js';
 import { UpdateConnectorDto } from './dto/update-connector.dto.js';
 import type { JwtPayload } from '../tokens/token-claims.js';
@@ -82,6 +82,10 @@ export class ConnectorsController {
                     email: c.email,
                     label: c.label,
                     lastSynced: c.lastSyncedAt?.toISOString(),
+                    lastError: c.lastError ?? null,
+                    syncMode: c.syncMode,
+                    conflictWinner: c.conflictWinner,
+                    writeAccess: hasWriteAccess(c),
                     setupRequired: requiredKeys.some((k) => !(c.settings as Record<string, unknown>)[k]),
                 }));
 

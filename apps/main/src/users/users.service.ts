@@ -5,6 +5,8 @@ import * as bcrypt from 'bcrypt';
 import {
     ConnectorConfig,
     type ConnectorConfigDocument,
+    SyncWrite,
+    type SyncWriteDocument,
     type NotificationPreferences,
     Task,
     type TaskDocument,
@@ -21,6 +23,7 @@ export class UsersService {
 
     constructor(
         @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+        @InjectModel(SyncWrite.name) private readonly syncWriteModel: Model<SyncWriteDocument>,
         @InjectModel(ConnectorConfig.name) private readonly connectorConfigModel: Model<ConnectorConfigDocument>,
         @InjectModel(Task.name) private readonly taskModel: Model<TaskDocument>,
     ) {}
@@ -133,6 +136,7 @@ export class UsersService {
             this.userModel.findByIdAndDelete(id),
             this.connectorConfigModel.deleteMany({ userId }),
             this.taskModel.deleteMany({ userId }),
+            this.syncWriteModel.deleteMany({ userId }),
         ]);
     }
 }

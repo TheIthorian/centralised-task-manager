@@ -1,8 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Banner, Button, Icon, Select } from '@ctm/ui';
-import type { LocationDto, TaskDto, UpdateTaskDto } from '@ctm/api-client';
+import { SyncMode, type LocationDto, type TaskDto, type UpdateTaskDto } from '@ctm/api-client';
 import { getErrorMessage } from '../../api/error-message.js';
+import { useAuth } from '../../auth/AuthContext.js';
 import { useNow } from '../../hooks/useNow.js';
 import { useOpenTasks } from '../../hooks/useOpenTasks.js';
 import { getSourceLabel } from '../../lib/source-labels.js';
@@ -263,11 +265,7 @@ export function TaskDetail({ task, headingId, onClose }: TaskDetailProps): React
                     </div>
                 </details>
 
-                {task.source !== 'local' && (
-                    <p className="text-[13px] text-muted">
-                        {t('taskDetail.localEdits', { source: getSourceLabel(task.source) })}
-                    </p>
-                )}
+                {task.externalAccountId !== null && <EditsNote task={task} />}
 
                 {error && <Banner tone="warn" title={t('taskDetail.saveFailed.title')} body={error} />}
             </div>
@@ -292,5 +290,28 @@ export function TaskDetail({ task, headingId, onClose }: TaskDetailProps): React
                 </Button>
             </div>
         </form>
+    );
+}
+
+/** Where changes to a synced task end up, which depends on its account's settings. */
+function EditsNote({ task }: { task: TaskDto }): React.JSX.Element | null {
+    const { t } = useTranslation();
+    const { api } = useAuth();
+    const { data: connectors } = useQuery({ queryKey: ['connectors'], queryFn: () => api.listConnectors() });
+
+    if (!connectors) return null;
+
+    const account = connectors
+        .find((connector) => connector.source === task.source)
+        ?.accounts.find((candidate) => candidate.externalAccountId === task.externalAccountId);
+    const sendsDates = account?.syncMode === SyncMode.TwoWay || account?.syncMode === SyncMode.MirrorOut;
+
+    return (
+        <p className="text-[13px] text-muted">
+            {t(`taskDetail.localEdits.${account?.syncMode ?? 'disconnected'}`, {
+                source: getSourceLabel(task.source),
+            })}
+            {sendsDates && task.due?.recurrence && ` ${t('taskDetail.localEdits.repeatingDate')}`}
+        </p>
     );
 }

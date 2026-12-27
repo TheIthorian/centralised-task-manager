@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+    ConflictWinner,
     ConnectorType,
+    SyncMode,
     type ConnectorAccountDto as IConnectorAccountDto,
     type ConnectorAuthUrlDto as IConnectorAuthUrlDto,
     type ConnectorHealthDto as IConnectorHealthDto,
@@ -16,7 +18,16 @@ export class ConnectorAccountDto implements IConnectorAccountDto {
     email!: string | null;
     label!: string | null;
     lastSynced?: string;
+    lastError!: string | null;
     setupRequired!: boolean;
+
+    @ApiProperty({ enum: SyncMode, enumName: 'SyncMode' })
+    syncMode!: SyncMode;
+
+    @ApiProperty({ enum: ConflictWinner, enumName: 'ConflictWinner' })
+    conflictWinner!: ConflictWinner;
+
+    writeAccess!: boolean;
 }
 
 /** Connection status for a single task source connector. */

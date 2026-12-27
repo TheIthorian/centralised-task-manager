@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient } from '@ctm/http-client';
 import { ExternalServiceError } from '@ctm/errors';
 import { TodoistTaskSource } from './todoist.source.js';
-import type { OAuthTokens } from '../types.js';
+import type { OAuthTokens, TaskFields } from '../types.js';
+import type { TodoistCommand } from './todoist.types.js';
 
 vi.mock('@ctm/http-client', () => {
     return {
@@ -129,13 +130,16 @@ describe('TodoistTaskSource', () => {
             expect(changes.tasks[0]?.status).toBe('done');
         });
 
-        it('leaves out deleted tasks', async () => {
+        it('reports deleted tasks apart from the rest', async () => {
             mockHttp.post.mockResolvedValue({
                 items: [{ ...makeTodoistTask({ priority: 1 }), is_deleted: true }],
                 sync_token: 'token-2',
             });
 
-            expect((await source.fetchChanges({ tokens, cursor: 'token-1' })).tasks).toEqual([]);
+            expect(await source.fetchChanges({ tokens, cursor: 'token-1' })).toMatchObject({
+                tasks: [],
+                deletedSourceIds: ['task-1'],
+            });
         });
 
         it('maps recurring due dates to RRULE recurrence string', async () => {
@@ -285,12 +289,9 @@ describe('TodoistTaskSource', () => {
         });
 
         it.each(PRIORITY_PAIRS)('updates to $central as Todoist $todoist', async ({ central, todoist }) => {
-            mockHttp.post.mockResolvedValue(makeTodoistTask({ priority: todoist }));
+            const [command] = await sentCommands({ priority: central });
 
-            const task = await source.updateTask(tokens, 'task-1', { priority: central });
-
-            expect(mockHttp.post.mock.calls[0][1].priority).toBe(todoist);
-            expect(task.priority).toBe(central);
+            expect(command?.args['priority']).toBe(todoist);
         });
 
         it('creates with Todoist normal when no priority is given', async () => {
@@ -299,14 +300,6 @@ describe('TodoistTaskSource', () => {
             await source.createTask(tokens, { title: 'Task' });
 
             expect(mockHttp.post.mock.calls[0][1].priority).toBe(1);
-        });
-
-        it('leaves priority out of an update that does not change it', async () => {
-            mockHttp.post.mockResolvedValue(makeTodoistTask({ priority: 1 }));
-
-            await source.updateTask(tokens, 'task-1', { title: 'Renamed' });
-
-            expect(mockHttp.post.mock.calls[0][1].priority).toBeUndefined();
         });
     });
 
@@ -364,44 +357,45 @@ describe('TodoistTaskSource', () => {
     });
 
     describe('updateTask', () => {
-        it('POSTs updated fields to /tasks/:id', async () => {
+        it('sends only the changed fields', async () => {
+            expect(await sentCommands({ title: 'Updated' })).toEqual([
+                { type: 'item_update', uuid: expect.any(String), args: { id: 'task-1', content: 'Updated' } },
+            ]);
+        });
+
+        it('completes and reopens', async () => {
+            expect(await sentCommands({ status: 'done' })).toMatchObject([{ type: 'item_close' }]);
+            expect(await sentCommands({ status: 'open' })).toMatchObject([{ type: 'item_uncomplete' }]);
+        });
+
+        it.each([
+            { name: 'a day', date: '2026-06-01T00:00:00.000Z', timezone: null, sent: { date: '2026-06-01' } },
+            {
+                name: 'a time',
+                date: '2026-06-01T09:30:00.000Z',
+                timezone: 'Europe/London',
+                sent: { date: '2026-06-01T09:30:00.000Z', timezone: 'Europe/London' },
+            },
+        ])('sends $name as a due date', async ({ date, timezone, sent }) => {
+            const [command] = await sentCommands({ due: { date: new Date(date), timezone, recurrence: null } });
+
+            expect(command?.args['due']).toEqual(sent);
+        });
+
+        it('clears empty values', async () => {
+            const [command] = await sentCommands({ due: null, deadline: null, duration: null, description: null });
+
+            expect(command?.args).toEqual({ id: 'task-1', due: null, deadline: null, duration: null, description: '' });
+        });
+
+        it('fails with the upstream status when Todoist rejects a command', async () => {
             mockHttp.post.mockResolvedValue({
-                id: 'task-1',
-                content: 'Updated',
-                description: '',
-                checked: false,
-                priority: 1,
-                due: null,
-                deadline: null,
-                duration: null,
-                parent_id: null,
-                labels: [],
+                sync_status: { a: 'ok', b: { error: 'Item not found', error_code: 22, http_code: 404 } },
             });
 
-            const task = await source.updateTask(tokens, 'task-1', { title: 'Updated' });
-
-            expect(task.title).toBe('Updated');
-            expect(mockHttp.post).toHaveBeenCalledWith(
-                '/tasks/task-1',
-                expect.objectContaining({ content: 'Updated' }),
-                expect.anything(),
-            );
-        });
-    });
-
-    describe('completeTask', () => {
-        it('POSTs to the close endpoint with the task id', async () => {
-            mockHttp.post.mockResolvedValue(undefined);
-
-            await source.completeTask(tokens, 'task-1');
-
-            expect(mockHttp.post).toHaveBeenCalledWith(
-                '/tasks/task-1/close',
-                {},
-                {
-                    Authorization: 'Bearer test_access_token',
-                },
-            );
+            await expect(
+                source.updateTask({ tokens, sourceId: 'task-1', changes: { title: 'x' } }),
+            ).rejects.toMatchObject({ name: 'ExternalServiceError', upstreamStatus: 404 });
         });
     });
 
@@ -432,4 +426,12 @@ describe('TodoistTaskSource', () => {
             await expect(source.fetchChanges({ tokens, cursor: null })).rejects.toThrow(TypeError);
         });
     });
+
+    async function sentCommands(changes: Partial<TaskFields>): Promise<TodoistCommand[]> {
+        mockHttp.post.mockReset().mockResolvedValue({ sync_status: { a: 'ok' } });
+
+        await source.updateTask({ tokens, sourceId: 'task-1', changes });
+
+        return JSON.parse(mockHttp.post.mock.calls[0][1].commands) as TodoistCommand[];
+    }
 });

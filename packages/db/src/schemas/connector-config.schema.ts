@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 import { ConnectorName } from '@ctm/connectors';
+import { ConflictWinner, SyncMode } from '../sync-settings.js';
 import { ConnectorSettings } from './types.js';
 
 @Schema({ timestamps: true })
@@ -53,6 +54,24 @@ export class ConnectorConfig<TConfig extends ConnectorSettings = ConnectorSettin
     @Prop({ type: Date, default: null })
     syncLockedUntil!: Date | null;
 
+    /** Set when Central has a change to send, so the next sync does not wait for its hour. */
+    @Prop({ type: Date, default: null })
+    syncRequestedAt!: Date | null;
+
+    /** Whether every task has been fetched since tasks began recording what the source held. */
+    @Prop({ type: Boolean, default: false })
+    syncBaseReady!: boolean;
+
+    @Prop({ type: String, enum: SyncMode, default: SyncMode.ReadOnly })
+    syncMode!: SyncMode;
+
+    @Prop({ type: String, enum: ConflictWinner, default: ConflictWinner.Newest })
+    conflictWinner!: ConflictWinner;
+
+    /** Whether the user granted write access when connecting. Null on connections made before this was recorded. */
+    @Prop({ type: Boolean, default: null })
+    writeAccess!: boolean | null;
+
     /** Syncs failed in a row since the last success. */
     @Prop({ type: Number, default: 0 })
     syncFailures!: number;
@@ -63,6 +82,7 @@ export type ConnectorConfigDocument = HydratedDocument<ConnectorConfig>;
 
 export const ConnectorConfigSchema = SchemaFactory.createForClass(ConnectorConfig);
 ConnectorConfigSchema.index({ enabled: 1, nextSyncAt: 1 });
+ConnectorConfigSchema.index({ enabled: 1, syncRequestedAt: 1 });
 // One row per connected external account. Partial filter lets legacy rows
 // (externalAccountId null, pre-backfill) coexist without violating uniqueness.
 ConnectorConfigSchema.index(

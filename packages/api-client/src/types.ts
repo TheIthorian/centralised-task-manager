@@ -72,7 +72,16 @@ export type {
     OpenIdConfigurationDto,
 } from './domains/oauth/oauth.types.js';
 export type { OkDto } from './domains/shared.types.js';
-export type { TaskSyncJobDto } from './domains/sync/sync.types.js';
+export { ConflictWinner, SyncMode, SyncWriteKind, SyncWriteStatus, TaskField } from './domains/sync/sync.types.js';
+export type {
+    SyncFieldChangeDto,
+    SyncFieldValue,
+    SyncPreviewDto,
+    SyncPreviewItemDto,
+    SyncSettingsDto,
+    SyncWriteDto,
+    TaskSyncJobDto,
+} from './domains/sync/sync.types.js';
 export type {
     AddReminderDto,
     CreateTaskDto,

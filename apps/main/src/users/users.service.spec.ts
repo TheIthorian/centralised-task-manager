@@ -3,7 +3,16 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { MongooseModule } from '@nestjs/mongoose';
 import { NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service.js';
-import { ConnectorConfig, ConnectorConfigSchema, Task, TaskSchema, User, UserSchema } from '@ctm/db';
+import {
+    ConnectorConfig,
+    ConnectorConfigSchema,
+    SyncWrite,
+    SyncWriteSchema,
+    Task,
+    TaskSchema,
+    User,
+    UserSchema,
+} from '@ctm/db';
 
 describe('UsersService — notification preferences', () => {
     let module: TestingModule;
@@ -17,6 +26,7 @@ describe('UsersService — notification preferences', () => {
                     { name: User.name, schema: UserSchema },
                     { name: ConnectorConfig.name, schema: ConnectorConfigSchema },
                     { name: Task.name, schema: TaskSchema },
+                    { name: SyncWrite.name, schema: SyncWriteSchema },
                 ]),
             ],
             providers: [UsersService],

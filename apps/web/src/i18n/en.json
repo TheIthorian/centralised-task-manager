@@ -153,7 +153,14 @@
         "title": "Task detail",
         "close": "Close task",
         "more": "Reminders, links and more",
-        "localEdits": "Changes you make here stay in Central and are not sent to {{source}}. Once you change this task, future updates from {{source}} will not reach it.",
+        "localEdits": {
+            "read_only": "Changes you make here stay in Central and are not sent to {{source}}.",
+            "tick_off": "Completing this task also completes it in {{source}}. Other changes stay in Central.",
+            "two_way": "Changes you make here are sent to {{source}}.",
+            "mirror_out": "Changes you make here replace what is in {{source}}.",
+            "disconnected": "This {{source}} account is not connected, so changes stay in Central.",
+            "repeatingDate": "The date stays in Central because this task repeats."
+        },
         "fields": {
             "title": "Title",
             "notes": "Notes",
@@ -526,12 +533,17 @@
             "skipped_one": "{{count}} task you changed in Central was left alone",
             "skipped_other": "{{count}} tasks you changed in Central were left alone",
             "overLimit_one": "Task limit reached: {{count}} task not imported",
-            "overLimit_other": "Task limit reached: {{count}} tasks not imported"
+            "overLimit_other": "Task limit reached: {{count}} tasks not imported",
+            "sending": "Sending your changes…",
+            "pushed_one": "{{count}} task updated in {{source}}",
+            "pushed_other": "{{count}} tasks updated in {{source}}",
+            "pushFailed_one": "{{count}} task could not be updated in {{source}}",
+            "pushFailed_other": "{{count}} tasks could not be updated in {{source}}"
         },
         "disconnect": {
             "action": "Disconnect",
             "confirm": "Confirm disconnect",
-            "confirmTasks": "Tasks already in Central stay. Nothing is deleted from {{source}}. New changes from {{source}} stop arriving.",
+            "confirmTasks": "Tasks already in Central stay. Nothing is deleted from {{source}}. Changes stop in both directions, and any not sent yet are lost.",
             "confirmMessages": "Central will stop sending messages to {{source}}.",
             "done": "Account disconnected"
         },
@@ -541,6 +553,86 @@
             "checkAgain": "Check again",
             "loadFailed": "Could not load your databases",
             "use": "Use this database"
+        },
+        "settings": {
+            "title": "What goes back to {{source}}",
+            "modes": {
+                "read_only": {
+                    "label": "Nothing",
+                    "hint": "Your changes stay in Central."
+                },
+                "tick_off": {
+                    "label": "Completed tasks",
+                    "hint": "Completing or reopening a task here does the same in {{source}}. Other changes stay in Central."
+                },
+                "two_way": {
+                    "label": "Every change",
+                    "hint": "Edits, completed tasks and deletions go both ways."
+                },
+                "mirror_out": {
+                    "label": "Central replaces {{source}}",
+                    "hint": "Changes made in {{source}} are overwritten, and new tasks there do not arrive."
+                }
+            },
+            "newTasksStay": "Tasks you create in Central stay in Central.",
+            "winner": {
+                "label": "If both sides changed the same detail, keep",
+                "newest": "The newest edit",
+                "central": "The Central version",
+                "source": "The {{source}} version"
+            },
+            "needsAccess": {
+                "title": "Central can only read {{source}}",
+                "body": "Reconnect to allow changes to be sent. Nothing is sent until you choose what goes back."
+            },
+            "saved": "Sync settings saved"
+        },
+        "preview": {
+            "title": "Before you turn this on",
+            "loading": "Checking what would be sent…",
+            "count_one": "{{count}} task you changed in Central will be updated in {{source}}.",
+            "count_other": "{{count}} tasks you changed in Central will be updated in {{source}}.",
+            "none": "Nothing is waiting to be sent. Changes you make from now on will be.",
+            "notReady": "Central has not finished checking {{source}} yet. Check now, then try again.",
+            "more_one": "and {{count}} more",
+            "more_other": "and {{count}} more",
+            "confirm": "Turn on"
+        },
+        "history": {
+            "title": "Recent changes",
+            "empty": "Nothing has been sent to {{source}} yet.",
+            "loadFailed": "Could not load recent changes",
+            "kinds": {
+                "update": "Sent to {{source}}",
+                "delete": "Deleted in {{source}}",
+                "conflict": "Changed in both places"
+            },
+            "statuses": {
+                "pending": "Not sent yet",
+                "failed": "Could not be sent",
+                "undone": "Undone"
+            },
+            "kept": "{{field}}: kept {{after}} instead of {{before}}",
+            "undo": "Undo",
+            "undoLabel": "Undo change to {{title}}",
+            "undone": "Change undone"
+        },
+        "change": {
+            "summary": "{{field}}: {{before}} to {{after}}",
+            "heldBack": "{{field}} stays in Central",
+            "none": "none",
+            "fields": {
+                "title": "Title",
+                "description": "Notes",
+                "status": "Status",
+                "priority": "Priority",
+                "tags": "Tags",
+                "due": "Date",
+                "deadline": "Deadline",
+                "duration": "Length"
+            },
+            "open": "open",
+            "done": "done"
         }
     },
     "apps": {

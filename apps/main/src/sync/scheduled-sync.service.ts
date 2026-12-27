@@ -19,10 +19,10 @@ export class ScheduledSyncService {
     ) {}
 
     /**
-     * Sync every connection that is due. Each is due an hour after its last sync, so checking often
-     * spreads the work across the hour. Syncing also renews the connection's access token.
+     * Sync every connection that is due: an hour after its last sync, or sooner when it has changes
+     * to send. Syncing also renews the connection's access token.
      */
-    @Cron('*/5 * * * *')
+    @Cron('* * * * *')
     async syncDueConnections(): Promise<void> {
         // A run longer than the interval would otherwise stack its workers on top of the next one's.
         if (this.running) return;

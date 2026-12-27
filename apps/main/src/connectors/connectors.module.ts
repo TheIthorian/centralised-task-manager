@@ -20,12 +20,14 @@ import { EncryptionService } from './encryption.service.js';
 import { ConnectionDetailsValidator } from './connection-details-validator.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { TasksModule } from '../tasks/tasks.module.js';
 
 @Module({
     imports: [
         MongooseModule.forFeature([{ name: ConnectorConfig.name, schema: ConnectorConfigSchema }]),
         AuthModule,
         UsersModule,
+        TasksModule,
     ],
     controllers: [ConnectorsController],
     providers: [
