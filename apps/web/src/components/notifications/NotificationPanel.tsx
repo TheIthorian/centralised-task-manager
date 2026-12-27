@@ -138,13 +138,13 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
 
                 {groups.map(({ key, items }) => (
                     <section key={key} aria-labelledby={`${headingId}-${key}`}>
-                        <header className="flex items-center gap-2 px-2 pb-1.5 text-[13px]">
+                        <header className="flex items-center gap-2 px-2 pb-2 text-[13px]">
                             <h3 id={`${headingId}-${key}`} className="font-semibold text-fg">
                                 {t(`notifications.panel.groups.${key}`)}
                             </h3>
                             <span className="tabular-nums text-muted">{items.length}</span>
                         </header>
-                        <ul className="border-t border-line pt-1">
+                        <ul className="flex flex-col gap-2">
                             {items.map((n) => (
                                 <li key={n.id}>
                                     <NotificationRow
@@ -200,7 +200,7 @@ function NotificationRow({ notification, dated, onOpen }: NotificationRowProps):
         <button
             type="button"
             onClick={onOpen}
-            className="flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-ctm px-2 py-[var(--ctm-row-y)] text-left transition-colors duration-press hover:bg-nav-bg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+            className="flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-ctm border border-line px-3 py-[var(--ctm-row-y)] text-left transition-colors duration-press hover:bg-nav-on-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
             <Icon
                 name={TYPE_ICON[type]}
