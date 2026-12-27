@@ -6,6 +6,7 @@ import { t } from 'i18next';
 import { axe } from 'jest-axe';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { NotificationDto } from '@ctm/api-client';
+import { addDays } from '../../lib/task-timing.js';
 import { NotificationBell } from './NotificationBell.js';
 
 const mockApi = {
@@ -28,6 +29,16 @@ const reminder: NotificationDto = {
     createdAt: new Date().toISOString(),
 };
 
+const deadline: NotificationDto = {
+    id: 'n3',
+    type: 'upcoming_deadline',
+    data: { type: 'upcoming_deadline' },
+    title: '1 task due this week',
+    body: 'Renew passport',
+    read: true,
+    createdAt: addDays({ date: new Date(), days: -1 }).toISOString(),
+};
+
 const lostConnection: NotificationDto = {
     id: 'n2',
     type: 'connector_reconnect',
@@ -41,17 +52,20 @@ const lostConnection: NotificationDto = {
 describe('NotificationBell', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockApi.listNotifications.mockResolvedValue([reminder, lostConnection]);
+        mockApi.listNotifications.mockResolvedValue([reminder, deadline, lostConnection]);
         mockApi.markNotificationRead.mockResolvedValue({ id: 'n1', read: true });
         mockApi.markAllNotificationsRead.mockResolvedValue({ updated: 1 });
     });
 
-    it('opens a named dialog with today apart from earlier', async () => {
+    it('opens a named dialog with a section for each day', async () => {
         await openPanel();
 
-        const today = await screen.findByRole('region', { name: t('tasks.today') });
-        const earlier = screen.getByRole('region', { name: t('notifications.panel.earlier') });
+        const today = await screen.findByRole('region', { name: t('notifications.panel.groups.today') });
+        const earlier = screen.getByRole('region', { name: t('notifications.panel.groups.earlier') });
 
+        const yesterday = screen.getByRole('region', { name: t('notifications.panel.groups.yesterday') });
+
+        expect(within(yesterday).getByRole('button', { name: /Renew passport/ })).toBeInTheDocument();
         expect(within(today).getByRole('button', { name: /Book the dentist/ })).toBeInTheDocument();
         expect(within(earlier).getByRole('button', { name: /todoist/ })).toBeInTheDocument();
         expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations();

@@ -337,7 +337,11 @@
             "markAllRead": "Mark all read",
             "close": "Close notifications",
             "empty": "No notifications",
-            "earlier": "Earlier",
+            "groups": {
+                "today": "Today",
+                "yesterday": "Yesterday",
+                "earlier": "Earlier"
+            },
             "unread": "Unread",
             "loadFailed": "Could not load your notifications",
             "openWithUnread_one": "Notifications, {{count}} unread",

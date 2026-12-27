@@ -7,7 +7,7 @@ import { Banner, Button, Icon, Sheet, Skeleton, type IconName } from '@ctm/ui';
 import { getErrorMessage } from '../../api/error-message.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { formatDay, formatTime } from '../../lib/format-task.js';
-import { startOfDay } from '../../lib/task-timing.js';
+import { addDays, startOfDay } from '../../lib/task-timing.js';
 import { ICON_BUTTON_CLASS } from '../layout/icon-button.js';
 import type { NotificationDto } from '@ctm/api-client';
 
@@ -23,7 +23,7 @@ const TYPE_ICON: Record<NotificationDto['type'], IconName> = {
     daily_summary: 'list',
 };
 
-/** What has happened since the reader last looked, split into today and before. */
+/** What has happened since the reader last looked, newest day first. */
 export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
     const { t } = useTranslation();
     const { api } = useAuth();
@@ -50,19 +50,7 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
 
     const notifications = query.data ?? [];
     const unreadCount = notifications.filter((n) => !n.read).length;
-    const midnight = startOfDay(new Date());
-    const groups = [
-        {
-            key: 'today',
-            heading: t('tasks.today'),
-            items: notifications.filter((n) => new Date(n.createdAt) >= midnight),
-        },
-        {
-            key: 'earlier',
-            heading: t('notifications.panel.earlier'),
-            items: notifications.filter((n) => new Date(n.createdAt) < midnight),
-        },
-    ].filter(({ items }) => items.length > 0);
+    const groups = groupByDay({ notifications, now: new Date() });
 
     const handleOpen = (n: NotificationDto): void => {
         if (!n.read) markReadMutation.mutate(n.id);
@@ -148,12 +136,15 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
                     <p className="px-2 text-sm text-muted">{t('notifications.panel.empty')}</p>
                 )}
 
-                {groups.map(({ key, heading, items }) => (
+                {groups.map(({ key, items }) => (
                     <section key={key} aria-labelledby={`${headingId}-${key}`}>
-                        <h3 id={`${headingId}-${key}`} className="px-2 pb-1 text-[13px] font-medium text-muted">
-                            {heading}
-                        </h3>
-                        <ul>
+                        <header className="flex items-center gap-2 px-2 pb-1.5 text-[13px]">
+                            <h3 id={`${headingId}-${key}`} className="font-semibold text-fg">
+                                {t(`notifications.panel.groups.${key}`)}
+                            </h3>
+                            <span className="tabular-nums text-muted">{items.length}</span>
+                        </header>
+                        <ul className="border-t border-line pt-1">
                             {items.map((n) => (
                                 <li key={n.id}>
                                     <NotificationRow
@@ -169,6 +160,27 @@ export function NotificationPanel({ open, onClose }: Props): React.JSX.Element {
             </div>
         </Sheet>
     );
+}
+
+type NotificationGroup = { key: 'today' | 'yesterday' | 'earlier'; items: NotificationDto[] };
+
+/** Sections by local calendar day. A day with nothing in it is left out. */
+function groupByDay({ notifications, now }: { notifications: NotificationDto[]; now: Date }): NotificationGroup[] {
+    const today = startOfDay(now);
+    const yesterday = addDays({ date: today, days: -1 });
+    const groups: Record<NotificationGroup['key'], NotificationDto[]> = { today: [], yesterday: [], earlier: [] };
+
+    for (const notification of notifications) {
+        const created = new Date(notification.createdAt);
+
+        if (created >= today) groups.today.push(notification);
+        else if (created >= yesterday) groups.yesterday.push(notification);
+        else groups.earlier.push(notification);
+    }
+
+    return (['today', 'yesterday', 'earlier'] as const)
+        .map((key) => ({ key, items: groups[key] }))
+        .filter(({ items }) => items.length > 0);
 }
 
 type NotificationRowProps = {
