@@ -2,7 +2,17 @@ import { HttpClient, type Logger } from '@ctm/http-client';
 import { ValidationError } from '@ctm/errors';
 
 import { TaskConnectorName } from '../types.js';
-import type { CreateTaskDto, ExternalTaskSource, OAuthTokens, RemoteTask, UpdateTaskDto } from '../types.js';
+import { timestampCursor } from '../change-cursor.js';
+import { mapWithConcurrency } from '../map-with-concurrency.js';
+import type {
+    CreateTaskDto,
+    ExternalTaskSource,
+    FetchChangesParams,
+    OAuthTokens,
+    RemoteChanges,
+    RemoteTask,
+    UpdateTaskDto,
+} from '../types.js';
 import type {
     NotionBlock,
     NotionBlocksResponse,
@@ -19,6 +29,9 @@ export type NotionTaskSourceConfig = {
 };
 
 export const NOTION_VERSION = '2022-06-28';
+
+/** Notion allows an integration about three requests a second. */
+const MAX_CONCURRENT_REQUESTS = 3;
 
 /** Notion option names on Central's scale. Priority 4 has no option: it is written as no selection. */
 const PRIORITY_MAP: Record<string, number> = {
@@ -37,31 +50,38 @@ export class NotionTaskSource implements ExternalTaskSource {
         this.http = new HttpClient({ baseUrl: 'https://api.notion.com', logger: config.logger });
     }
 
-    /** Fetch all tasks from the user's chosen Notion database. Paginates automatically. */
-    async fetchTasks(tokens: OAuthTokens, connectionDetails?: { databaseId: string }): Promise<RemoteTask[]> {
+    /** Fetch pages edited since the cursor from the user's chosen Notion database. */
+    async fetchChanges({ tokens, connectionDetails, cursor }: FetchChangesParams): Promise<RemoteChanges> {
         const databaseId = String(connectionDetails?.['databaseId'] ?? '');
         if (!databaseId) throw new ValidationError('NotionTaskSource: connectionDetails.databaseId is required');
+        const nextCursor = timestampCursor(new Date());
         const headers = this.notionHeaders(tokens);
+        const filter = cursor && { timestamp: 'last_edited_time', last_edited_time: { on_or_after: cursor } };
         const tasks: RemoteTask[] = [];
-        let cursor: string | null = null;
+        let pageCursor: string | null = null;
 
         do {
-            const body: Record<string, unknown> = cursor ? { start_cursor: cursor } : {};
-            const res = await this.http.post<NotionQueryResponse>(`/v1/databases/${databaseId}/query`, body, headers);
-
-            const remoteTasks = await Promise.all(
-                res.results.map(async (p) => {
-                    const description = await this.fetchPageDescription(p.id, headers);
-
-                    return this.toRemoteTask(p, description);
-                }),
+            const body: Record<string, unknown> = {
+                ...(filter && { filter }),
+                ...(pageCursor && { start_cursor: pageCursor }),
+            };
+            const res: NotionQueryResponse = await this.http.post<NotionQueryResponse>(
+                `/v1/databases/${databaseId}/query`,
+                body,
+                headers,
             );
 
-            tasks.push(...remoteTasks);
-            cursor = res.has_more ? res.next_cursor : null;
-        } while (cursor);
+            const remoteTasks = await mapWithConcurrency({
+                items: res.results,
+                limit: MAX_CONCURRENT_REQUESTS,
+                fn: async (page) => this.toRemoteTask(page, await this.fetchPageDescription(page.id, headers)),
+            });
 
-        return tasks;
+            tasks.push(...remoteTasks);
+            pageCursor = res.has_more ? res.next_cursor : null;
+        } while (pageCursor);
+
+        return { tasks, cursor: nextCursor };
     }
 
     /** Create a new task as a Notion page in the user's database. */

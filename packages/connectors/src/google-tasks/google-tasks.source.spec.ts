@@ -62,10 +62,10 @@ describe('GoogleTasksTaskSource', () => {
         expect(source.name).toBe('google_tasks');
     });
 
-    describe('fetchTasks', () => {
+    describe('fetchChanges', () => {
         it('fetches tasks across all lists and maps to RemoteTask shape', async () => {
             mockHttp.get.mockImplementation((path: string) => {
-                if (path === '/users/@me/lists') return Promise.resolve({ items: [listA] });
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
                 if (path.includes('list-a'))
                     return Promise.resolve({
                         items: [makeGoogleTask({ id: 't1', title: 'Buy milk', notes: 'Full fat' })],
@@ -73,9 +73,9 @@ describe('GoogleTasksTaskSource', () => {
                 return Promise.resolve({ items: [] });
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
-            expect(mockHttp.get).toHaveBeenCalledWith('/users/@me/lists', authHeader);
+            expect(mockHttp.get).toHaveBeenCalledWith('/users/@me/lists?maxResults=100', authHeader);
             expect(tasks).toHaveLength(1);
             expect(tasks[0]).toMatchObject({
                 sourceId: 'list-a:t1',
@@ -93,7 +93,7 @@ describe('GoogleTasksTaskSource', () => {
 
         it('fetches tasks from multiple lists concurrently', async () => {
             mockHttp.get.mockImplementation((path: string) => {
-                if (path === '/users/@me/lists') return Promise.resolve({ items: [listA, listB] });
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA, listB] });
                 if (path.includes('list-a'))
                     return Promise.resolve({ items: [makeGoogleTask({ id: 'ta', title: 'A task' })] });
                 if (path.includes('list-b'))
@@ -101,7 +101,7 @@ describe('GoogleTasksTaskSource', () => {
                 return Promise.resolve({ items: [] });
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks).toHaveLength(2);
             expect(tasks.map((t) => t.sourceId).sort()).toEqual(['list-a:ta', 'list-b:tb']);
@@ -109,11 +109,11 @@ describe('GoogleTasksTaskSource', () => {
 
         it('maps due date to DueDate shape', async () => {
             mockHttp.get.mockImplementation((path: string) => {
-                if (path === '/users/@me/lists') return Promise.resolve({ items: [listA] });
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
                 return Promise.resolve({ items: [makeGoogleTask({ due: '2026-06-15T00:00:00.000Z' })] });
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].due).toMatchObject({ timezone: null, recurrence: null });
             expect(tasks[0].due?.date).toBeInstanceOf(Date);
@@ -121,28 +121,27 @@ describe('GoogleTasksTaskSource', () => {
 
         it('maps completed tasks to status "done"', async () => {
             mockHttp.get.mockImplementation((path: string) => {
-                if (path === '/users/@me/lists') return Promise.resolve({ items: [listA] });
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
                 return Promise.resolve({ items: [makeGoogleTask({ status: 'completed' })] });
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks[0].status).toBe('done');
         });
 
-        it('excludes deleted and hidden tasks', async () => {
+        it('excludes deleted tasks', async () => {
             mockHttp.get.mockImplementation((path: string) => {
-                if (path === '/users/@me/lists') return Promise.resolve({ items: [listA] });
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
                 return Promise.resolve({
                     items: [
                         makeGoogleTask({ id: 'deleted', deleted: true }),
-                        makeGoogleTask({ id: 'hidden', hidden: true }),
                         makeGoogleTask({ id: 'visible', title: 'Visible' }),
                     ],
                 });
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks).toHaveLength(1);
             expect(tasks[0].sourceId).toBe('list-a:visible');
@@ -150,13 +149,52 @@ describe('GoogleTasksTaskSource', () => {
 
         it('returns empty array when list has no items', async () => {
             mockHttp.get.mockImplementation((path: string) => {
-                if (path === '/users/@me/lists') return Promise.resolve({ items: [listA] });
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
                 return Promise.resolve({});
             });
 
-            const tasks = await source.fetchTasks(tokens);
+            const tasks = (await source.fetchChanges({ tokens, cursor: null })).tasks;
 
             expect(tasks).toHaveLength(0);
+        });
+
+        it('reads every page of a list', async () => {
+            mockHttp.get.mockImplementation((path: string) => {
+                if (path.startsWith('/users/@me/lists')) return Promise.resolve({ items: [listA] });
+                if (path.includes('pageToken=p2')) return Promise.resolve({ items: [makeGoogleTask({ id: 't2' })] });
+                return Promise.resolve({ items: [makeGoogleTask({ id: 't1' })], nextPageToken: 'p2' });
+            });
+
+            const { tasks } = await source.fetchChanges({ tokens, cursor: null });
+
+            expect(tasks.map((t) => t.sourceId)).toEqual(['list-a:t1', 'list-a:t2']);
+        });
+
+        it('asks only for changes since the cursor, including tasks completed in Google apps', async () => {
+            const cursor = '2026-06-01T10:00:00.000Z';
+            mockHttp.get.mockImplementation((path: string) =>
+                Promise.resolve({
+                    items: path.startsWith('/users/@me/lists')
+                        ? [listA]
+                        : [makeGoogleTask({ status: 'completed', hidden: true })],
+                }),
+            );
+
+            const { tasks } = await source.fetchChanges({ tokens, cursor });
+
+            const query = new URLSearchParams(mockHttp.get.mock.calls[1][0].split('?')[1]);
+            expect(query.get('updatedMin')).toBe(cursor);
+            expect(query.get('showHidden')).toBe('true');
+            expect(tasks[0]?.status).toBe('done');
+        });
+
+        it('returns a cursor from before the fetch began', async () => {
+            mockHttp.get.mockResolvedValue({ items: [] });
+            const before = Date.now();
+
+            const { cursor } = await source.fetchChanges({ tokens, cursor: null });
+
+            expect(new Date(cursor).getTime()).toBeLessThan(before);
         });
     });
 

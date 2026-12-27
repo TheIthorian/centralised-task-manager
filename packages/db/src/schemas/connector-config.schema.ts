@@ -40,12 +40,29 @@ export class ConnectorConfig<TConfig extends ConnectorSettings = ConnectorSettin
 
     @Prop({ type: Boolean, default: true })
     enabled!: boolean;
+
+    /** Where the next sync resumes from, as issued by the connector. Null fetches everything. */
+    @Prop({ type: String, default: null })
+    syncCursor!: string | null;
+
+    /** When the scheduled sync should next pick this connection up. Null means as soon as possible. */
+    @Prop({ type: Date, default: null })
+    nextSyncAt!: Date | null;
+
+    /** Held while a sync runs. Expires so that a crashed process cannot block the connection. */
+    @Prop({ type: Date, default: null })
+    syncLockedUntil!: Date | null;
+
+    /** Syncs failed in a row since the last success. */
+    @Prop({ type: Number, default: 0 })
+    syncFailures!: number;
 }
 
 /** Mongoose document type for ConnectorConfig. */
 export type ConnectorConfigDocument = HydratedDocument<ConnectorConfig>;
 
 export const ConnectorConfigSchema = SchemaFactory.createForClass(ConnectorConfig);
+ConnectorConfigSchema.index({ enabled: 1, nextSyncAt: 1 });
 // One row per connected external account. Partial filter lets legacy rows
 // (externalAccountId null, pre-backfill) coexist without violating uniqueness.
 ConnectorConfigSchema.index(

@@ -2,8 +2,9 @@ import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule, getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { ExternalTaskSourceRegistry } from '@ctm/connectors';
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { ExternalTaskSourceRegistry, type RemoteTask } from '@ctm/connectors';
+import { ConflictError, ExternalServiceError } from '@ctm/errors';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import {
     Job,
     JobSchema,
@@ -14,52 +15,53 @@ import {
     type TaskSyncJobDocument,
     TaskSyncJobSchema,
 } from '@ctm/db';
-import { ConnectorsService } from '../connectors/connectors.service.js';
+import { ConnectorsService, type ClaimedConnection } from '../connectors/connectors.service.js';
 import { TasksService } from '@ctm/domain';
 import { SyncGateway } from './sync.gateway.js';
 import { SyncService } from './sync.service.js';
 
 describe('SyncService per connection', () => {
     let service: SyncService;
+    let tasksService: TasksService;
     let taskModel: Model<TaskDocument>;
     let jobModel: Model<TaskSyncJobDocument>;
     const userId = new Types.ObjectId().toString();
     const connectionId = new Types.ObjectId().toString();
+    const otherConnectionId = new Types.ObjectId().toString();
     const externalAccountId = `acct-A-${Date.now()}`;
 
-    const connectorsStub = {
-        getConnectionForSync: vi.fn().mockResolvedValue({
+    const claim = {
+        connection: {
             _id: connectionId,
+            userId: new Types.ObjectId(userId),
             source: 'google_tasks',
             externalAccountId,
-        }),
+            settings: {},
+            syncCursor: 'cursor-1',
+            syncFailures: 0,
+        },
+        lockedUntil: new Date(Date.now() + 60_000),
+    } as unknown as ClaimedConnection;
+
+    const connectorsStub = {
+        claimConnection: vi.fn().mockResolvedValue(claim),
         ensureFreshTokens: vi.fn().mockResolvedValue({
             accessToken: 'a',
             refreshToken: 'r',
             expiresAt: new Date(Date.now() + 3600_000),
         }),
-        getSettings: vi.fn().mockResolvedValue({}),
-        updateLastSyncedAt: vi.fn().mockResolvedValue(undefined),
+        completeSync: vi.fn().mockResolvedValue(undefined),
+        failSync: vi.fn().mockResolvedValue(undefined),
+        abandonSync: vi.fn().mockResolvedValue(undefined),
     };
 
-    const registryStub = {
-        get: vi.fn().mockReturnValue({
-            fetchTasks: vi.fn().mockResolvedValue([
-                {
-                    sourceId: `r1-${Date.now()}`,
-                    title: 'Remote task',
-                    description: null,
-                    status: 'open',
-                    priority: null,
-                    due: null,
-                    deadline: null,
-                    duration: null,
-                    parentSourceId: null,
-                    tags: [],
-                },
-            ]),
-        }),
-    };
+    const fetchChanges = vi.fn();
+    const registryStub = { get: vi.fn().mockReturnValue({ fetchChanges }) };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        fetchChanges.mockResolvedValue({ tasks: [remoteTask()], cursor: 'cursor-2' });
+    });
 
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
@@ -89,6 +91,7 @@ describe('SyncService per connection', () => {
         }).compile();
 
         service = moduleRef.get(SyncService);
+        tasksService = moduleRef.get(TasksService);
         taskModel = moduleRef.get<Model<TaskDocument>>(getModelToken(Task.name));
         jobModel = moduleRef.get<Model<TaskSyncJobDocument>>(getModelToken(TASK_SYNC_JOB_MODEL));
     });
@@ -115,7 +118,68 @@ describe('SyncService per connection', () => {
 
         expect(tasks).toHaveLength(1);
         expect(connectorsStub.ensureFreshTokens).toHaveBeenCalledWith({ userId, connectionId });
-        expect(connectorsStub.updateLastSyncedAt).toHaveBeenCalledWith({ userId, connectionId });
+        expect(fetchChanges).toHaveBeenCalledWith(expect.objectContaining({ cursor: 'cursor-1' }));
+        expect(connectorsStub.completeSync).toHaveBeenCalledWith({ claim, cursor: 'cursor-2' });
+    });
+
+    it('returns the running job instead of starting a second sync', async () => {
+        const running = await seedJob({ status: 'running', connectionId: otherConnectionId });
+        connectorsStub.claimConnection.mockResolvedValueOnce(null);
+
+        const job = await service.createJob({ userId, connectionId: otherConnectionId });
+
+        expect(String(job._id)).toBe(running);
+        expect(fetchChanges).not.toHaveBeenCalled();
+    });
+
+    it('refuses a new sync while a cancelled one is still stopping', async () => {
+        connectorsStub.claimConnection.mockResolvedValueOnce(null);
+
+        await expect(
+            service.createJob({ userId, connectionId: new Types.ObjectId().toString() }),
+        ).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('records a failure and leaves the cursor alone', async () => {
+        fetchChanges.mockRejectedValueOnce(new ExternalServiceError('google', 'HTTP 500'));
+
+        await service.runScheduled(claim);
+
+        expect(connectorsStub.failSync).toHaveBeenCalledWith({ claim, error: 'google: HTTP 500' });
+        expect(connectorsStub.completeSync).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old cursor when the account is too full to import everything', async () => {
+        vi.spyOn(tasksService, 'upsertFromRemote').mockResolvedValueOnce({
+            synced: 0,
+            skipped: 0,
+            droppedOverQuota: 1,
+        });
+
+        await service.runScheduled(claim);
+
+        expect(connectorsStub.completeSync).toHaveBeenCalledWith({ claim, cursor: null });
+    });
+
+    it('releases the connection when cancelled mid-fetch', async () => {
+        fetchChanges.mockImplementationOnce(async () => {
+            await jobModel.updateMany({ connectionId, status: 'running' }, { status: 'cancelled' });
+
+            return { tasks: [remoteTask()], cursor: 'cursor-2' };
+        });
+
+        await service.runScheduled(claim);
+
+        expect(connectorsStub.abandonSync).toHaveBeenCalledWith(claim);
+        expect(connectorsStub.completeSync).not.toHaveBeenCalled();
+    });
+
+    it('lets scheduled job records expire', async () => {
+        await service.runScheduled(claim);
+
+        const job = await jobModel.findOne({ connectionId }).sort({ createdAt: -1 });
+
+        expect(job?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
     });
 
     it('getJob 404s when the job belongs to a different connection', async () => {
@@ -149,7 +213,7 @@ describe('SyncService per connection', () => {
     });
 
     /** Inserts a queued job directly, so the lookup checks are tested without starting a background sync. */
-    async function seedJob(): Promise<string> {
+    async function seedJob(overrides: Partial<TaskSyncJobDocument> = {}): Promise<string> {
         const job = await jobModel.create({
             userId: new Types.ObjectId(userId),
             connectionId,
@@ -159,8 +223,24 @@ describe('SyncService per connection', () => {
             synced: 0,
             skipped: 0,
             droppedOverQuota: 0,
+            ...overrides,
         });
 
         return String(job._id);
+    }
+
+    function remoteTask(): RemoteTask {
+        return {
+            sourceId: `r1-${externalAccountId}`,
+            title: 'Remote task',
+            description: null,
+            status: 'open',
+            priority: null,
+            due: null,
+            deadline: null,
+            duration: null,
+            parentSourceId: null,
+            tags: [],
+        };
     }
 });

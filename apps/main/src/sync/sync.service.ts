@@ -2,11 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { appLogger } from '../logging/app-logger.js';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { ConnectorName, TaskConnectorName, ExternalTaskSourceRegistry } from '@ctm/connectors';
-import { Job, TASK_SYNC_JOB_MODEL, type TaskSyncJobDocument } from '@ctm/db';
-import { ConnectorsService } from '../connectors/connectors.service.js';
-import { TasksService } from '@ctm/domain';
+import { TaskConnectorName, ExternalTaskSourceRegistry } from '@ctm/connectors';
+import { Job, TASK_SYNC_JOB_MODEL, type ConnectorConfigDocument, type TaskSyncJobDocument } from '@ctm/db';
+import { ConflictError } from '@ctm/errors';
+import { ConnectorsService, type ClaimedConnection } from '../connectors/connectors.service.js';
+import { TasksService, type UpsertFromRemoteResult } from '@ctm/domain';
 import { SyncGateway } from './sync.gateway.js';
+
+/** Scheduled syncs run hourly for every connection, so their records are not kept. */
+const SCHEDULED_JOB_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SyncService {
@@ -22,20 +26,30 @@ export class SyncService {
         private readonly gateway: SyncGateway,
     ) {}
 
-    /** Create a TaskSyncJob for a connection and start async execution. Returns the new job document. */
+    /**
+     * Start syncing a connection in the background and return its job. When a sync is already
+     * running, returns that one instead.
+     */
     async createJob({ userId, connectionId }: { userId: string; connectionId: string }): Promise<TaskSyncJobDocument> {
-        const job = await this.createJobRecord({ userId, connectionId });
+        const claim = await this.connectors.claimConnection({ userId, connectionId });
 
-        void this.runSync(String(job._id), userId, connectionId);
+        if (!claim) return this.getActiveJob({ userId, connectionId });
+
+        const job = await this.createJobRecord({ claim, expiresAt: null });
+
+        void this.runSync({ job, claim });
 
         return job;
     }
 
-    /** Create a TaskSyncJob and run it to completion. The scheduled sync uses this to pace connections one at a time. */
-    async runJobToCompletion({ userId, connectionId }: { userId: string; connectionId: string }): Promise<void> {
-        const job = await this.createJobRecord({ userId, connectionId });
+    /** Sync a connection the scheduler has claimed. Resolves when it finishes, whether or not it succeeded. */
+    async runScheduled(claim: ClaimedConnection): Promise<void> {
+        const job = await this.createJobRecord({
+            claim,
+            expiresAt: new Date(Date.now() + SCHEDULED_JOB_RETENTION_MS),
+        });
 
-        await this.runSync(String(job._id), userId, connectionId);
+        await this.runSync({ job, claim });
     }
 
     /** Retrieve a job by ID within a connection. Throws 404 when it does not exist, belongs to another user, or sits on another connection. */
@@ -82,86 +96,135 @@ export class SyncService {
         // If updated is null, job was already terminal — no-op is intentional
     }
 
-    private async createJobRecord({
+    private async getActiveJob({
         userId,
         connectionId,
     }: {
         userId: string;
         connectionId: string;
     }): Promise<TaskSyncJobDocument> {
-        const connection = await this.connectors.getConnectionForSync({ userId, connectionId });
+        const job = await this.taskSyncModel
+            .findOne({ userId: new Types.ObjectId(userId), connectionId, status: { $in: ['queued', 'running'] } })
+            .sort({ createdAt: -1 });
 
+        // A cancelled sync keeps its claim until the request it was waiting on returns.
+        if (!job) throw new ConflictError('The previous sync is still stopping. Try again in a moment.');
+
+        return job;
+    }
+
+    private async createJobRecord({
+        claim: { connection },
+        expiresAt,
+    }: {
+        claim: ClaimedConnection;
+        expiresAt: Date | null;
+    }): Promise<TaskSyncJobDocument> {
         return this.taskSyncModel.create({
-            userId: new Types.ObjectId(userId),
-            connectionId,
+            userId: connection.userId,
+            connectionId: String(connection._id),
             source: connection.source,
             status: 'queued',
             stage: null,
             synced: 0,
             skipped: 0,
             droppedOverQuota: 0,
+            expiresAt,
         });
     }
 
-    private async runSync(jobId: string, userId: string, connectionId: string): Promise<void> {
-        const update = async (patch: Partial<TaskSyncJobDocument>): Promise<TaskSyncJobDocument | null> =>
-            this.taskSyncModel.findByIdAndUpdate(jobId, patch, { new: true });
+    private async runSync({ job, claim }: { job: TaskSyncJobDocument; claim: ClaimedConnection }): Promise<void> {
+        const jobId = String(job._id);
+        const userId = String(claim.connection.userId);
+        const connectionId = String(claim.connection._id);
 
         try {
-            let job = await update({ status: 'running', stage: 'fetching' });
+            const result = await this.pull({ jobId, userId, connectionId, connection: claim.connection });
 
-            if (!job) return;
+            if (!result) {
+                await this.connectors.abandonSync(claim);
 
-            this.gateway.emitProgress(userId, job);
+                return;
+            }
 
-            if (job.status === 'cancelled') return;
+            const { cursor, ...counts } = result;
 
-            const connection = await this.connectors.getConnectionForSync({ userId, connectionId });
-            const source = connection.source as ConnectorName;
-            const tokens = await this.connectors.ensureFreshTokens({ userId, connectionId });
-            const settings = await this.connectors.getSettings({ userId, connectionId });
-            const connector = this.registry.get(source as unknown as TaskConnectorName);
-            const remoteTasks = await connector.fetchTasks(tokens, settings);
-
-            job = await update({ stage: 'upserting' });
-
-            if (!job || job.status === 'cancelled') return;
-
-            this.gateway.emitProgress(userId, job);
-
-            const { synced, skipped, droppedOverQuota } = await this.tasks.upsertFromRemote({
-                userId,
-                source: source as unknown as TaskConnectorName,
-                externalAccountId: connection.externalAccountId ?? '',
-                remoteTasks,
-            });
-
-            // Re-fetch to check for cancellation that arrived during upsertFromRemote
-            job = await this.taskSyncModel.findById(jobId);
-
-            if (!job || job.status === 'cancelled') return;
-
-            await this.connectors.updateLastSyncedAt({ userId, connectionId });
-
-            const finalJob = await this.taskSyncModel.findByIdAndUpdate(
+            // Moving on would lose the dropped tasks for good, since only changes are fetched from here.
+            await this.connectors.completeSync({ claim, cursor: counts.droppedOverQuota > 0 ? null : cursor });
+            // Last, because clients re-read the connection's sync time when they see `done`.
+            await this.updateActiveJob({
                 jobId,
-                { status: 'done', stage: null, synced, skipped, droppedOverQuota, completedAt: new Date() },
-                { new: true },
-            );
-
-            if (finalJob) this.gateway.emitProgress(userId, finalJob);
+                userId,
+                patch: { ...counts, status: 'done', stage: null, completedAt: new Date() },
+            });
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Unknown error';
 
             this.logger.error({ err, jobId, connectionId, userId }, 'Sync job failed');
 
-            const failedJob = await this.taskSyncModel.findByIdAndUpdate(
+            await this.connectors.failSync({ claim, error: message });
+            await this.updateActiveJob({
                 jobId,
-                { status: 'failed', error: message, completedAt: new Date() },
-                { new: true },
-            );
-
-            if (failedJob) this.gateway.emitProgress(userId, failedJob);
+                userId,
+                patch: { status: 'failed', error: message, completedAt: new Date() },
+            });
         }
+    }
+
+    /** Fetch and store a connection's changes. Returns null when the job was cancelled part way. */
+    private async pull({
+        jobId,
+        userId,
+        connectionId,
+        connection,
+    }: {
+        jobId: string;
+        userId: string;
+        connectionId: string;
+        connection: ConnectorConfigDocument;
+    }): Promise<(UpsertFromRemoteResult & { cursor: string }) | null> {
+        const fetching = { status: 'running', stage: 'fetching' } as const;
+
+        if (!(await this.updateActiveJob({ jobId, userId, patch: fetching }))) return null;
+
+        const source = connection.source as unknown as TaskConnectorName;
+        const tokens = await this.connectors.ensureFreshTokens({ userId, connectionId });
+        const changes = await this.registry.get(source).fetchChanges({
+            tokens,
+            connectionDetails: connection.settings ?? {},
+            cursor: connection.syncCursor ?? null,
+        });
+
+        if (!(await this.updateActiveJob({ jobId, userId, patch: { stage: 'upserting' } }))) return null;
+
+        const counts = await this.tasks.upsertFromRemote({
+            userId,
+            source,
+            externalAccountId: connection.externalAccountId ?? '',
+            remoteTasks: changes.tasks,
+        });
+
+        return { ...counts, cursor: changes.cursor };
+    }
+
+    /** Update a job and tell the user, unless it has been cancelled or removed, when it returns null. */
+    private async updateActiveJob({
+        jobId,
+        userId,
+        patch,
+    }: {
+        jobId: string;
+        userId: string;
+        patch: Partial<TaskSyncJobDocument>;
+    }): Promise<TaskSyncJobDocument | null> {
+        const job = await this.taskSyncModel.findOneAndUpdate(
+            { _id: jobId, status: { $in: ['queued', 'running'] } },
+            patch,
+            { new: true },
+        );
+
+        if (job) this.gateway.emitProgress(userId, job);
+
+        return job;
     }
 }

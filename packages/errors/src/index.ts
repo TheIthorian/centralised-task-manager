@@ -34,8 +34,12 @@ export class ConflictError extends AppError {
 
 /** Thrown when an upstream/external service call fails (HTTP 502). */
 export class ExternalServiceError extends AppError {
-    constructor(service: string, message: string) {
+    /** The HTTP status the service answered with, or null when it never answered. */
+    readonly upstreamStatus: number | null;
+
+    constructor(service: string, message: string, upstreamStatus: number | null = null) {
         super(`${service}: ${message}`, 'EXTERNAL_SERVICE_ERROR', 502);
+        this.upstreamStatus = upstreamStatus;
     }
 }
 

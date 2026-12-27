@@ -2,8 +2,23 @@ import { type Logger, HttpClient } from '@ctm/http-client';
 import { ExternalServiceError } from '@ctm/errors';
 
 import { TaskConnectorName } from '../types.js';
-import type { CreateTaskDto, ExternalTaskSource, OAuthTokens, RemoteTask, UpdateTaskDto } from '../types.js';
-import type { GoogleTaskList, GoogleTask } from './google-tasks.types.js';
+import { timestampCursor } from '../change-cursor.js';
+import { mapWithConcurrency } from '../map-with-concurrency.js';
+import type {
+    CreateTaskDto,
+    ExternalTaskSource,
+    FetchChangesParams,
+    OAuthTokens,
+    RemoteChanges,
+    RemoteTask,
+    UpdateTaskDto,
+} from '../types.js';
+import type { GooglePage, GoogleTaskList, GoogleTask } from './google-tasks.types.js';
+
+/** The most Google returns in one response. */
+const MAX_PAGE_SIZE = 100;
+
+const MAX_CONCURRENT_REQUESTS = 5;
 
 /** Configuration required to instantiate a {@link GoogleTasksTaskSource}. */
 export type GoogleTasksTaskSourceConfig = {
@@ -20,23 +35,28 @@ export class GoogleTasksTaskSource implements ExternalTaskSource {
         this.http = new HttpClient({ baseUrl: 'https://tasks.googleapis.com/tasks/v1', logger: config.logger });
     }
 
-    /** Fetch all tasks across all task lists. */
-    async fetchTasks(tokens: OAuthTokens): Promise<RemoteTask[]> {
-        const authHeader = { Authorization: `Bearer ${tokens.accessToken}` };
-        const { items: lists } = await this.http.get<{ items: GoogleTaskList[] }>('/users/@me/lists', authHeader);
+    /** Fetch tasks changed since the cursor, across every task list. */
+    async fetchChanges({ tokens, cursor }: FetchChangesParams): Promise<RemoteChanges> {
+        const nextCursor = timestampCursor(new Date());
+        const lists = await this.fetchAllPages<GoogleTaskList>({ path: '/users/@me/lists', tokens });
 
-        const taskArrays = await Promise.all(
-            lists.map(async (list) => {
-                const { items = [] } = await this.http.get<{ items?: GoogleTask[] }>(
-                    `/lists/${list.id}/tasks?showCompleted=true&showHidden=false`,
-                    authHeader,
-                );
+        // Google hides a task completed in its own apps. An update has to include those or the
+        // completion is never seen, while a first import leaves them out as finished history.
+        const query: Record<string, string> = cursor
+            ? { showCompleted: 'true', showHidden: 'true', updatedMin: cursor }
+            : { showCompleted: 'true', showHidden: 'false' };
 
-                return items.filter((t) => !t.deleted && !t.hidden).map((t) => this.toRemoteTask(list.id, t));
-            }),
-        );
+        const tasksByList = await mapWithConcurrency({
+            items: lists,
+            limit: MAX_CONCURRENT_REQUESTS,
+            fn: async (list) => {
+                const items = await this.fetchAllPages<GoogleTask>({ path: `/lists/${list.id}/tasks`, tokens, query });
 
-        return taskArrays.flat();
+                return items.filter((t) => !t.deleted).map((t) => this.toRemoteTask(list.id, t));
+            },
+        });
+
+        return { tasks: tasksByList.flat(), cursor: nextCursor };
     }
 
     /** Create a new task in the first task list. */
@@ -87,6 +107,35 @@ export class GoogleTasksTaskSource implements ExternalTaskSource {
         await this.http.delete(`/lists/${listId}/tasks/${taskId}`, {
             Authorization: `Bearer ${tokens.accessToken}`,
         });
+    }
+
+    private async fetchAllPages<T>({
+        path,
+        tokens,
+        query = {},
+    }: {
+        path: string;
+        tokens: OAuthTokens;
+        query?: Record<string, string>;
+    }): Promise<T[]> {
+        const all: T[] = [];
+        let pageToken: string | undefined;
+
+        do {
+            const params = new URLSearchParams({
+                ...query,
+                maxResults: String(MAX_PAGE_SIZE),
+                ...(pageToken && { pageToken }),
+            });
+            const page: GooglePage<T> = await this.http.get<GooglePage<T>>(`${path}?${params}`, {
+                Authorization: `Bearer ${tokens.accessToken}`,
+            });
+
+            all.push(...(page.items ?? []));
+            pageToken = page.nextPageToken;
+        } while (pageToken);
+
+        return all;
     }
 
     private async getFirstListId(tokens: OAuthTokens): Promise<string> {

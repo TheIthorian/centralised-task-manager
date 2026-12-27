@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { ExternalTaskSourceRegistry, toConnectorName } from '@ctm/connectors';
+import { ExternalTaskSourceRegistry, toConnectorName, type ConnectorName } from '@ctm/connectors';
 import { appLogger } from '../logging/app-logger.js';
 import { ConnectorsService } from '../connectors/connectors.service.js';
 import { SyncService } from './sync.service.js';
 
+const MAX_CONCURRENT_SYNCS = 5;
+
 @Injectable()
 export class ScheduledSyncService {
     private readonly logger = appLogger(ScheduledSyncService.name);
+    private running = false;
 
     constructor(
         private readonly connectors: ConnectorsService,
@@ -16,34 +19,49 @@ export class ScheduledSyncService {
     ) {}
 
     /**
-     * Run at midnight. Sync every enabled task connection, which also rotates its OAuth
-     * tokens — Google drops a refresh token that goes six months unused.
+     * Sync every connection that is due. Each is due an hour after its last sync, so checking often
+     * spreads the work across the hour. Syncing also renews the connection's access token.
      */
-    @Cron('0 0 * * *')
-    async runNightlySync(): Promise<void> {
-        const sources = this.registry.list().map(toConnectorName);
+    @Cron('*/5 * * * *')
+    async syncDueConnections(): Promise<void> {
+        // A run longer than the interval would otherwise stack its workers on top of the next one's.
+        if (this.running) return;
 
-        this.logger.info({ sources }, 'Starting nightly sync');
+        this.running = true;
 
-        let synced = 0;
-        let failed = 0;
+        try {
+            const sources = this.registry.list().map(toConnectorName);
+            const counts = await Promise.all(
+                Array.from({ length: MAX_CONCURRENT_SYNCS }, () => this.drainDueConnections(sources)),
+            );
+            const attempted = counts.reduce((total, count) => total + count, 0);
 
-        // Sequential: a burst of parallel syncs would hit every provider's rate limit at once.
-        for await (const connection of this.connectors.streamEnabledConnections({ sources })) {
-            const userId = String(connection.userId);
-            const connectionId = String(connection._id);
-
-            try {
-                await this.sync.runJobToCompletion({ userId, connectionId });
-
-                synced++;
-            } catch (err) {
-                failed++;
-
-                this.logger.error({ err, userId, connectionId }, 'Nightly sync failed for connection');
+            if (attempted > 0) {
+                this.logger.info({ attempted }, 'Finished scheduled sync');
             }
+        } finally {
+            this.running = false;
+        }
+    }
+
+    /** Sync due connections one after another until none is left. Returns how many were attempted. */
+    private async drainDueConnections(sources: ConnectorName[]): Promise<number> {
+        let attempted = 0;
+
+        try {
+            for (;;) {
+                const claim = await this.connectors.claimDueConnection({ sources });
+
+                if (!claim) break;
+
+                attempted++;
+
+                await this.sync.runScheduled(claim);
+            }
+        } catch (err) {
+            this.logger.error({ err }, 'Scheduled sync worker stopped early');
         }
 
-        this.logger.info({ synced, failed }, 'Finished nightly sync');
+        return attempted;
     }
 }

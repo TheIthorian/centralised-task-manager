@@ -142,11 +142,26 @@ export type HealthCheckResult = {
     error?: string;
 };
 
+/** What a source reports has changed, and where to resume from next time. */
+export type RemoteChanges = {
+    tasks: RemoteTask[];
+    /** Opaque to everything but the adapter that issued it. */
+    cursor: string;
+};
+
+/** Which changes to fetch. */
+export type FetchChangesParams = {
+    tokens: OAuthTokens;
+    connectionDetails?: Record<string, unknown>;
+    /** The cursor from the previous fetch. Null fetches everything. */
+    cursor: string | null;
+};
+
 /** Task CRUD contract for connectors that read and write remote tasks. */
 export type ExternalTaskSource = {
     readonly name: TaskConnectorName;
-    /** Fetch all tasks accessible with the given token set. */
-    fetchTasks(tokens: OAuthTokens, connectionDetails?: Record<string, unknown>): Promise<RemoteTask[]>;
+    /** Fetch tasks that changed since `cursor`, or every task when it is null. */
+    fetchChanges(params: FetchChangesParams): Promise<RemoteChanges>;
     /** Create a new task and return the created representation. */
     createTask(
         tokens: OAuthTokens,

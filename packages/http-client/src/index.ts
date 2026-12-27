@@ -19,6 +19,14 @@ function redactObject(obj: unknown, obfuscate: boolean): unknown {
     );
 }
 
+/** A provider that accepts a connection and never answers would otherwise hold its caller forever. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+const MAX_RATE_LIMIT_RETRIES = 3;
+const DEFAULT_RETRY_AFTER_SECONDS = 1;
+/** Longer waits belong to the caller's own schedule rather than an open request. */
+const MAX_RETRY_AFTER_SECONDS = 30;
+
 export type { Logger };
 
 /** A response whose body has not been read, so the caller can bound or abandon it. */
@@ -63,6 +71,7 @@ export class HttpClient {
     constructor({ baseUrl = '', headers, logger, obfuscateLogs = true }: HttpClientOptions) {
         this.client = axios.create({
             baseURL: baseUrl,
+            timeout: REQUEST_TIMEOUT_MS,
             headers: {
                 'Content-Type': 'application/json',
                 ...headers,
@@ -207,24 +216,27 @@ export class HttpClient {
         };
     }
 
-    private async send<T>(config: {
-        method: string;
-        url: string;
-        data?: unknown;
-        headers?: Record<string, string>;
-    }): Promise<T> {
+    private async send<T>(config: RequestConfig, attempt = 0): Promise<T> {
         try {
             const response = await this.client.request<T>(config);
 
             return response.data;
         } catch (error) {
             if (axios.isAxiosError(error)) {
+                const retryAfter = retryAfterSeconds(error.response);
+
+                if (retryAfter !== null && attempt < MAX_RATE_LIMIT_RETRIES) {
+                    await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+
+                    return this.send<T>(config, attempt + 1);
+                }
+
                 const url = `${String(this.client.defaults.baseURL)}${config.url}`;
                 const status = error.response?.status ?? 0;
                 const body = error.response?.data;
                 const text = typeof body === 'string' ? body : body !== undefined ? JSON.stringify(body) : '';
 
-                throw new ExternalServiceError(url, `HTTP ${status}: ${text}`);
+                throw new ExternalServiceError(url, `HTTP ${status}: ${text}`, status || null);
             }
 
             throw error;
@@ -232,9 +244,29 @@ export class HttpClient {
     }
 }
 
+type RequestConfig = {
+    method: string;
+    url: string;
+    data?: unknown;
+    headers?: Record<string, string>;
+};
+
+/** Seconds to wait before repeating a rate-limited request, or null when it should not be repeated. */
+function retryAfterSeconds(response: AxiosResponse | undefined): number | null {
+    if (response?.status !== 429) return null;
+
+    const requested = Number(response.headers?.['retry-after'] ?? DEFAULT_RETRY_AFTER_SECONDS);
+    const seconds = Number.isFinite(requested) ? requested : DEFAULT_RETRY_AFTER_SECONDS;
+
+    return seconds <= MAX_RETRY_AFTER_SECONDS ? seconds : null;
+}
+
 function lowerCaseHeaders(headers: AxiosResponse['headers']): Record<string, string> {
     const entries = Object.entries(headers as Record<string, unknown>)
-        .map(([key, value]): [string, string] => [key.toLowerCase(), Array.isArray(value) ? String(value[0]) : String(value)])
+        .map(([key, value]): [string, string] => [
+            key.toLowerCase(),
+            Array.isArray(value) ? String(value[0]) : String(value),
+        ])
         .filter(([, value]) => value !== 'undefined');
 
     return Object.fromEntries(entries);

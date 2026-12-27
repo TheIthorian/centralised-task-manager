@@ -71,13 +71,45 @@ describe('HttpClient', () => {
         expect(result).toBeUndefined();
     });
 
-    it('throws ExternalServiceError on non-2xx response', async () => {
-        const axiosError = { response: { status: 429, data: 'Too Many Requests' } };
-        mockRequest.mockRejectedValue(axiosError);
+    it('throws ExternalServiceError carrying the upstream status on a non-2xx response', async () => {
+        mockRequest.mockRejectedValue({ response: { status: 404, data: 'Missing' } });
         vi.mocked(axios.isAxiosError).mockReturnValue(true);
 
-        await expect(new HttpClient({ baseUrl: BASE_URL }).get('/items')).rejects.toThrow(ExternalServiceError);
-        await expect(new HttpClient({ baseUrl: BASE_URL }).get('/items')).rejects.toThrow('429');
+        const failure = new HttpClient({ baseUrl: BASE_URL }).get('/items');
+
+        await expect(failure).rejects.toThrow(ExternalServiceError);
+        await expect(failure).rejects.toMatchObject({ upstreamStatus: 404 });
+    });
+
+    describe('rate limiting', () => {
+        const rateLimited = (retryAfter: string): object => ({
+            response: { status: 429, data: 'Too Many Requests', headers: { 'retry-after': retryAfter } },
+        });
+
+        beforeEach(() => {
+            vi.mocked(axios.isAxiosError).mockReturnValue(true);
+        });
+
+        it('waits and repeats a rate-limited request', async () => {
+            mockRequest.mockRejectedValueOnce(rateLimited('0')).mockResolvedValue({ data: { id: '1' } });
+
+            await expect(new HttpClient({ baseUrl: BASE_URL }).get('/items')).resolves.toEqual({ id: '1' });
+            expect(mockRequest).toHaveBeenCalledTimes(2);
+        });
+
+        it('gives up after three retries', async () => {
+            mockRequest.mockRejectedValue(rateLimited('0'));
+
+            await expect(new HttpClient({ baseUrl: BASE_URL }).get('/items')).rejects.toThrow('429');
+            expect(mockRequest).toHaveBeenCalledTimes(4);
+        });
+
+        it('fails at once when asked to wait too long', async () => {
+            mockRequest.mockRejectedValue(rateLimited('900'));
+
+            await expect(new HttpClient({ baseUrl: BASE_URL }).get('/items')).rejects.toThrow('429');
+            expect(mockRequest).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('sets constructor headers on axios.create and passes per-request headers to request', async () => {
