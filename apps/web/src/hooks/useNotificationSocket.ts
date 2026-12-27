@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { io } from 'socket.io-client';
 import type { NotificationDto } from '@ctm/api-client';
 import type { WebApiClient } from '../api/web-api-client.js';
+import { openAuthenticatedSocket } from '../lib/authenticated-socket.js';
 
 /**
  * Subscribe to real-time notification events from the server via Socket.IO.
@@ -13,28 +13,14 @@ export function useNotificationSocket(api: WebApiClient): void {
     const qc = useQueryClient();
 
     useEffect(() => {
-        const token = api.getAccessToken();
+        if (!api.getAccessToken()) return;
 
-        if (!token) return;
-
-        // Namespace, not just transport path — socket.io derives the namespace from the
-        // URI's pathname. With a same-origin `/api` base, `io(\`${baseUrl}/notifications\`)`
-        // would ask for namespace `/api/notifications`, which the server does not
-        // declare (the gateway is on `/notifications`). Passing the namespace alone
-        // resolves against the current origin, giving the correct namespace while
-        // `path` still carries the handshake through the proxy.
-        const socket = io('/notifications', {
-            path: '/api/socket.io',
-            transports: ['websocket'],
-            auth: { token },
-        });
+        const { socket, close } = openAuthenticatedSocket({ api, namespace: '/notifications' });
 
         socket.on('notification', (notification: NotificationDto) => {
             qc.setQueryData<NotificationDto[]>(['notifications'], (prev = []) => [notification, ...prev]);
         });
 
-        return () => {
-            socket.disconnect();
-        };
+        return close;
     }, [api, qc]);
 }

@@ -498,7 +498,7 @@
         }
     },
     "connections": {
-        "intro": "Central checks each account every hour, or when you ask it to.",
+        "intro": "Central refreshes each account every hour, or when you ask it to.",
         "tasksFrom": "Tasks from",
         "messagesTo": "Messages to",
         "connect": "Connect",
@@ -512,8 +512,8 @@
             "title": "No sources available",
             "body": "No task sources are available on this server."
         },
-        "lastChecked": "Last checked {{when}}",
-        "neverChecked": "Not checked yet",
+        "lastRefreshed": "Last refreshed {{when}}",
+        "neverRefreshed": "Not refreshed yet",
         "messagesHint": "Central can send your notifications to {{source}}.",
         "test": "Send a test message",
         "testSent": "Test sent to {{source}}",
@@ -523,11 +523,11 @@
             "action": "Reconnect"
         },
         "sync": {
-            "now": "Check now",
+            "now": "Refresh now",
             "cancel": "Cancel",
             "fetching": "Fetching tasks…",
             "saving": "Saving tasks…",
-            "failed": "Could not check for tasks.",
+            "failed": "Could not refresh tasks.",
             "done_one": "{{count}} task synced",
             "done_other": "{{count}} tasks synced",
             "skipped_one": "{{count}} task you changed in Central was left alone",
@@ -589,11 +589,11 @@
         },
         "preview": {
             "title": "Before you turn this on",
-            "loading": "Checking what would be sent…",
+            "loading": "Working out what would be sent…",
             "count_one": "{{count}} task you changed in Central will be updated in {{source}}.",
             "count_other": "{{count}} tasks you changed in Central will be updated in {{source}}.",
             "none": "Nothing is waiting to be sent. Changes you make from now on will be.",
-            "notReady": "Central has not finished checking {{source}} yet. Check now, then try again.",
+            "notReady": "Central has not finished its first refresh of {{source}} yet. Refresh now, then try again.",
             "more_one": "and {{count}} more",
             "more_other": "and {{count}} more",
             "confirm": "Turn on"

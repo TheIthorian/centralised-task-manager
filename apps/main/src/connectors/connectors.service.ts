@@ -110,7 +110,7 @@ export class ConnectorsService {
                 ...RESTART_SYNC,
                 $setOnInsert: { syncMode: SyncMode.TickOff },
             },
-            { upsert: true, new: true },
+            { upsert: true, returnDocument: 'after' },
         );
 
         if (!doc) throw new InternalError('Upsert failed unexpectedly');
@@ -208,7 +208,7 @@ export class ConnectorsService {
         const doc = await this.configModel.findOneAndUpdate(
             { _id: configId, userId: new Types.ObjectId(userId) },
             { ...patch, ...(patch.settings && RESTART_SYNC) },
-            { new: true },
+            { returnDocument: 'after' },
         );
 
         if (!doc) throw new NotFoundException('Connector config not found');
@@ -402,7 +402,7 @@ export class ConnectorsService {
         const connection = await this.configModel.findOneAndUpdate(
             { ...filter, syncLockedUntil: { $not: { $gt: now } } },
             { syncLockedUntil: lockedUntil, syncRequestedAt: null },
-            { new: true, sort: { nextSyncAt: 1 } },
+            { returnDocument: 'after', sort: { nextSyncAt: 1 } },
         );
 
         return connection && { connection, lockedUntil };
