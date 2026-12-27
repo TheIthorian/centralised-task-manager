@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ApiClientError } from '@ctm/api-client';
 import { WebApiClient } from './web-api-client.js';
 
 const mockApiClient = {
@@ -30,6 +31,7 @@ function buildClient(): WebApiClient {
         accessToken: null,
         onTokens: vi.fn(),
         onUnauthorized: vi.fn(),
+        onUnreachable: vi.fn(),
         onError: vi.fn(),
     });
 }
@@ -199,5 +201,29 @@ describe('WebApiClient', () => {
 
             expect(mockApiClient.refresh).not.toHaveBeenCalled();
         });
+    });
+
+    it('keeps the session when the refresh behind a 401 gets no answer', async () => {
+        const [onUnauthorized, onUnreachable] = [vi.fn(), vi.fn()];
+        const client = new WebApiClient({
+            baseUrl: '/api',
+            accessToken: 'acc',
+            onTokens: vi.fn(),
+            onUnauthorized,
+            onUnreachable,
+            onError: vi.fn(),
+        });
+        const failure = (statusCode: number): ApiClientError =>
+            new ApiClientError({ message: 'failed', statusCode, method: 'GET', path: '/tasks' });
+
+        mockApiClient.listTasks.mockRejectedValue(failure(401));
+        mockApiClient.refresh.mockRejectedValueOnce(failure(0));
+        await expect(client.listTasks()).rejects.toMatchObject({ code: 'network' });
+        expect(onUnauthorized).not.toHaveBeenCalled();
+        expect(onUnreachable).toHaveBeenCalledTimes(1);
+
+        mockApiClient.refresh.mockRejectedValueOnce(failure(401));
+        await expect(client.listTasks()).rejects.toMatchObject({ code: 'unauthorized' });
+        expect(onUnauthorized).toHaveBeenCalledTimes(1);
     });
 });

@@ -55,7 +55,7 @@ function UnscheduledRow({ task, now, dated }: { task: TaskDto; now: Date; dated:
 
     return (
         <li
-            draggable={!pending}
+            draggable={!pending && !actions.readOnly}
             onDragStart={(event) => dragTask({ event, id: task.id })}
             aria-disabled={pending}
             className={clsx(
@@ -66,7 +66,7 @@ function UnscheduledRow({ task, now, dated }: { task: TaskDto; now: Date; dated:
         >
             <Checkbox
                 checked={false}
-                disabled={pending}
+                disabled={pending || actions.readOnly}
                 label={t('tasks.completeLabel', { title: task.title })}
                 onChange={() => actions.setCompleted({ task, completed: true })}
             />

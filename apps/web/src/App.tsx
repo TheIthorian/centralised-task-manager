@@ -5,6 +5,7 @@ import { RouteFallback } from './components/layout/RouteFallback.js';
 import { ToastProvider } from './toast/ToastContext.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { ErrorPage } from './pages/ErrorPage.js';
+import config from './config.js';
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -12,6 +13,8 @@ const queryClient = new QueryClient({
             retry: 1,
             staleTime: 30_000,
         },
+        // Otherwise a change made offline is held and sent on reconnecting, with nothing on screen to say so.
+        mutations: { networkMode: 'always' },
     },
 });
 
@@ -109,7 +112,7 @@ export default function App(): React.JSX.Element {
     return (
         <QueryClientProvider client={queryClient}>
             <ToastProvider>
-                <AuthProvider>
+                <AuthProvider offlineCopyEnabled={config.serviceWorkerEnabled}>
                     <RouterProvider router={router} />
                 </AuthProvider>
             </ToastProvider>

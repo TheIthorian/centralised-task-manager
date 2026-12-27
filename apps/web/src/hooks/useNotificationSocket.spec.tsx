@@ -29,7 +29,7 @@ describe('useNotificationSocket', () => {
     it('connects to the /notifications namespace via the proxied socket.io path', () => {
         const api = { getAccessToken: () => 'token-123' } as unknown as WebApiClient;
 
-        renderHook(() => useNotificationSocket(api), { wrapper });
+        renderHook(() => useNotificationSocket({ api, enabled: true }), { wrapper });
 
         expect(mockIo).toHaveBeenCalledWith(
             '/notifications',
@@ -40,7 +40,7 @@ describe('useNotificationSocket', () => {
     it('does not connect when there is no access token', () => {
         const api = { getAccessToken: () => null } as unknown as WebApiClient;
 
-        renderHook(() => useNotificationSocket(api), { wrapper });
+        renderHook(() => useNotificationSocket({ api, enabled: true }), { wrapper });
 
         expect(mockIo).not.toHaveBeenCalled();
     });

@@ -47,6 +47,7 @@ export function PageHeader({ title, summary, controls }: PageHeaderProps): React
                 </Link>
                 <Button
                     onClick={() => setOverlay('newTask')}
+                    disabled={actions.readOnly}
                     aria-label={t('tasks.newTask')}
                     className="h-11 w-11 shrink-0 !px-0 md:h-[34px] md:w-auto md:!px-3"
                 >

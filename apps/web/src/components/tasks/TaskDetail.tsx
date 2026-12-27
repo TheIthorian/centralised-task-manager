@@ -53,7 +53,8 @@ export function TaskDetail({ task, headingId, onClose }: TaskDetailProps): React
     const [locations, setLocations] = useState<LocationDto[]>(task.locations);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const busy = actions.pendingIds.has(task.id);
+    const saving = actions.pendingIds.has(task.id);
+    const busy = saving || actions.readOnly;
     const isToday = !timingTouched && timing.date !== '' && task.due?.date === toDateOnlyIso(now);
 
     const storedTiming = JSON.stringify([task.due, task.fuzzyDeadline]);
@@ -272,7 +273,7 @@ export function TaskDetail({ task, headingId, onClose }: TaskDetailProps): React
 
             <div className="flex items-center gap-2 border-t border-hair px-5 py-3">
                 <Button type="submit" disabled={busy}>
-                    {busy ? t('taskDetail.actions.saving') : t('common.save')}
+                    {saving ? t('taskDetail.actions.saving') : t('common.save')}
                 </Button>
                 {confirmingDelete && (
                     <p role="status" className="flex-1 text-right text-[13px] text-warn">

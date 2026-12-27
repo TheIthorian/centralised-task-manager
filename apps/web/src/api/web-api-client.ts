@@ -60,17 +60,19 @@ export class WebApiClient {
     private readonly baseUrl: string;
     private readonly onTokens: (tokens: WebAuthTokens) => void;
     private readonly onUnauthorized: () => void;
+    private readonly onUnreachable: () => void;
     private readonly onError: (error: WebApiError) => void;
     private accessToken: string | null;
     private expiresAt: number | null = null;
     private apiClient: CtmApiClient;
     private pendingRefresh: Promise<TokenPair> | null = null;
 
-    constructor({ baseUrl, accessToken, onTokens, onUnauthorized, onError }: WebApiClientOptions) {
+    constructor({ baseUrl, accessToken, onTokens, onUnauthorized, onUnreachable, onError }: WebApiClientOptions) {
         this.baseUrl = baseUrl;
         this.accessToken = accessToken;
         this.onTokens = onTokens;
         this.onUnauthorized = onUnauthorized;
+        this.onUnreachable = onUnreachable;
         this.onError = onError;
         this.apiClient = this.createApiClient();
     }
@@ -457,11 +459,7 @@ export class WebApiClient {
 
             const normalizedError = this.normalizeError(error);
 
-            if (normalizedError.code === 'unauthorized') {
-                this.onUnauthorized();
-            } else if (toastOnError) {
-                this.onError(normalizedError);
-            }
+            this.report({ error: normalizedError, toastOnError });
 
             throw normalizedError;
         }
@@ -483,14 +481,22 @@ export class WebApiClient {
         } catch (refreshError) {
             const normalizedError = this.normalizeError(refreshError);
 
-            this.onUnauthorized();
-
-            if (toastOnError && normalizedError.code !== 'unauthorized') {
-                this.onError(normalizedError);
-            }
+            this.report({ error: normalizedError, toastOnError });
 
             throw normalizedError;
         }
+    }
+
+    /** Only a refusal ends the session. A refresh the server never answered says nothing about it. */
+    private report({ error, toastOnError }: { error: WebApiError; toastOnError: boolean }): void {
+        if (error.code === 'unauthorized') {
+            this.onUnauthorized();
+
+            return;
+        }
+
+        if (error.code === 'network') this.onUnreachable();
+        if (toastOnError) this.onError(error);
     }
 
     private normalizeError(error: unknown): WebApiError {

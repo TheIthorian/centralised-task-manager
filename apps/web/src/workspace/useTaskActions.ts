@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { CreateTaskDto, SetFuzzyDeadlineDto, TaskDto, UpdateTaskDto } from '@ctm/api-client';
 import { getErrorMessage } from '../api/error-message.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { OfflineError } from '../lib/errors.js';
 import { useToast, type ToastAction } from '../toast/ToastContext.js';
 
 /** A new date or window for a task. Each replaces the other on the server. */
@@ -12,6 +13,8 @@ export type NewTiming =
     | { kind: 'fuzzy'; fuzzy: SetFuzzyDeadlineDto };
 
 export type TaskActions = {
+    /** The server cannot be reached, so every write here is refused. */
+    readOnly: boolean;
     /** Tasks with a write in flight. Their rows dim and hold still. */
     pendingIds: ReadonlySet<string>;
     /** The last failure from an action with nowhere of its own to show one. */
@@ -31,7 +34,7 @@ export type TaskActions = {
 /** Every write to a task. Each one posts, then refetches: nothing is shown before the server has it. */
 export function useTaskActions(): TaskActions {
     const { t } = useTranslation();
-    const { api } = useAuth();
+    const { api, isOffline } = useAuth();
     const { showToast } = useToast();
     const queryClient = useQueryClient();
     const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
@@ -39,6 +42,8 @@ export function useTaskActions(): TaskActions {
 
     const write = useCallback(
         async <T>({ id, run }: { id: string; run: () => Promise<T> }): Promise<T> => {
+            if (isOffline) throw new OfflineError(t('offline.readOnly'));
+
             setPendingIds((current) => new Set(current).add(id));
 
             try {
@@ -49,7 +54,7 @@ export function useTaskActions(): TaskActions {
                 setPendingIds((current) => new Set([...current].filter((other) => other !== id)));
             }
         },
-        [queryClient],
+        [isOffline, queryClient, t],
     );
 
     const applyTiming = useCallback(
@@ -93,10 +98,13 @@ export function useTaskActions(): TaskActions {
             write({ id, run: () => api.setTaskStatus({ id, dto: { status: completed ? 'done' : 'open' } }) });
 
         return {
+            readOnly: isOffline,
             pendingIds,
             failure,
             dismissFailure: () => setFailure(null),
             create: async ({ dto, fuzzy }) => {
+                if (isOffline) throw new OfflineError(t('offline.readOnly'));
+
                 const created = await api.createTask({ dto });
 
                 try {
@@ -143,7 +151,7 @@ export function useTaskActions(): TaskActions {
                     });
                 }),
         };
-    }, [api, applyTiming, failure, pendingIds, queryClient, showToast, t, write]);
+    }, [api, applyTiming, failure, isOffline, pendingIds, queryClient, showToast, t, write]);
 }
 
 /** What to send to put a task back. The API cannot clear a date, so an undated task has no way back. */

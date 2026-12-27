@@ -8,6 +8,7 @@ type TaskCardProps = {
     task: TaskDto;
     now: Date;
     pending?: boolean;
+    readOnly?: boolean;
     onToggle: (completed: boolean) => void;
     onOpen: () => void;
     /** Swipe right. */
@@ -24,6 +25,7 @@ export function TaskCard({
     task,
     now,
     pending = false,
+    readOnly = false,
     onToggle,
     onOpen,
     onSnooze,
@@ -47,6 +49,7 @@ export function TaskCard({
             priorityTone="warn"
             completed={task.completed}
             pending={pending}
+            readOnly={readOnly}
             onToggle={onToggle}
             onOpen={onOpen}
             onSnooze={onSnooze}

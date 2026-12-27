@@ -113,7 +113,7 @@ function WindowLanes({ windows }: { windows: WeekWindow[] }): React.JSX.Element 
                     <button
                         key={task.id}
                         type="button"
-                        draggable={!actions.pendingIds.has(task.id)}
+                        draggable={!actions.pendingIds.has(task.id) && !actions.readOnly}
                         onDragStart={(event) => dragTask({ event, id: task.id })}
                         onClick={() => select(task.id)}
                         aria-pressed={selectedId === task.id}
@@ -211,7 +211,7 @@ function WeekCard({ task, now }: { task: TaskDto; now: Date }): React.JSX.Elemen
     return (
         <button
             type="button"
-            draggable={!pending}
+            draggable={!pending && !actions.readOnly}
             onDragStart={(event) => dragTask({ event, id: task.id })}
             onClick={() => select(task.id)}
             aria-pressed={selectedId === task.id}
