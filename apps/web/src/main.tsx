@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.js';
+import config from './config.js';
 import { initI18n } from './i18n/index.js';
+import { syncServiceWorker } from './lib/service-worker.js';
 import { DensityProvider } from './theme/DensityContext.js';
 import { ThemeProvider } from './theme/ThemeContext.js';
 
@@ -22,3 +24,5 @@ createRoot(root).render(
         </ThemeProvider>
     </StrictMode>,
 );
+
+void syncServiceWorker({ enabled: config.serviceWorkerEnabled });
